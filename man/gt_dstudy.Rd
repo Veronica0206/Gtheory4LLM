@@ -20,9 +20,9 @@ gt_dstudy_target(x, target, coefficient = "Erho2", outcome = NULL,
 \arguments{
 \item{fit}{A numerically accepted \code{gt_fit} with a complete balanced coded panel.}
 \item{grid}{A nonempty data frame of positive integer facet counts. Columns name declared facets; omitted facets retain their fitted counts.}
-\item{scale}{Gaussian outcomes use the observed scale by default. For binary,
-ordinal and nominal outcomes, explicitly select \code{"latent"} or
-\code{"observed"}. See \code{\link{gt_reliability}} for latent coefficients.}
+\item{scale}{Gaussian fits default to the observed scale. For categorical
+fits, choose \code{"latent"} or \code{"observed"}. See
+\code{\link{gt_reliability}} for the latent coefficients.}
 \item{codes}{Numeric values assigned to recorded categories for a univariate
 observed-scale categorical D-study. Supply a finite score per category.
 Names, if supplied, must match the fitted levels exactly and may appear in
@@ -96,12 +96,11 @@ at most twelve instrumentation facets.
 
 For probit or logit models, \code{integration = list(tol = 1e-8)} sets
 the quadrature tolerance (valid range \code{1e-12} to \code{.01}).
-Softmax integration uses reproducible shifted quasi-Monte Carlo points. Its
-defaults are \code{draws = 262144} points per shift and \code{shifts = 8}.
-The columns \code{Erho2_integration_se} and \code{Phi_integration_se}
-summarize variation across shifts. Set \code{draws} and \code{shifts} in
-\code{integration} to change accuracy and memory cost. Compare
-increased integration settings when a design is close to the chosen target.
+Softmax models use a quasi-Monte Carlo integral with reproducible shifts.
+The defaults are 262,144 points per shift and eight shifts. The numerical
+standard errors across shifts appear in columns ending in
+\code{_integration_se}. Supply more points or shifts through the named
+settings \code{draws} and \code{shifts} when a design is close to the target.
 
 When available, coefficient intervals propagate uncertainty from the fitted
 parameter covariance at the requested confidence level. A fit whose
@@ -133,18 +132,16 @@ compared with the target.
 \item \code{meets_target}: the result of the chosen comparison.
 \item \code{fewest_measurements}: the qualifying minimum-count flag.
 }
-\code{meets_target} compares the unrounded screening value with the target
-using \code{>=}. With \code{rule = "lower"}, an unavailable interval yields
-\code{NA}, even if the point estimate meets the target. An unavailable point
-estimate also gives \code{NA}. Among candidates known to meet the target,
-\code{fewest_measurements} marks all ties at the smallest measurement count,
-including duplicated supplied allocations. Unknown coefficients retain
-\code{NA} in this flag. If no known candidate meets the target, no row is
-marked \code{TRUE}. The \code{target_context} attribute records the chosen
-coefficient, target, outcome, kind, scale, comparison rule,
-restriction to supplied candidates, and batch status. Other export context is
-retained, including the \code{batch_status} column: a screen of a design that
-declared batches is a screen of coefficients that do not model them.
+A design qualifies when its unrounded screening value equals or exceeds
+the target. A missing estimate yields \code{NA}. A lower-bound screen
+also yields \code{NA} when the interval is unavailable.
+The minimum count includes every tie among qualifying designs, including
+repeated rows in the grid. Unknown results keep a missing minimum flag.
+If no design qualifies, none has a true minimum flag.
+
+The \code{target_context} attribute records the criterion, outcome, kind,
+scale, comparison rule and batch status for the supplied grid.
+The \code{batch_status} column identifies a declared unmodelled batch.
 
 Counts at or above \code{2^53}, or overflowing to infinity, cannot be ranked
 as exact integer totals. Their \code{measurement_count_exact} flag is
