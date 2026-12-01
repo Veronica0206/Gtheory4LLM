@@ -137,7 +137,9 @@ excludes zero. The fitted-boundary rule does not identify every true boundary.
 Coefficients for discrete outcomes are identified latent-response coefficients.
 They describe the average latent response under the declared measurement
 design, not binary proportions, majority-vote labels, or observed ordinal
-scores. Use \code{\link{gt_categorical_target}} for explicitly defined
+scores. A D-study for a mean of recorded category codes is available through
+\code{\link{gt_dstudy}} with \code{scale = "observed"} for supported univariate
+categorical fits. Use \code{\link{gt_categorical_target}} for explicitly defined
 observed-score, category-vector or decision-agreement targets; its simulation
 errors are not parameter confidence intervals.
 

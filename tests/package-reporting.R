@@ -133,6 +133,28 @@ expect(is.na(unknown_screen$meets_target[1L]) && is.na(unknown_screen$fewest_mea
        "an unavailable coefficient remains unknown in both screening flags")
 expect(!unknown_screen$Erho2_interval_available[1L],
        "an unavailable point cannot advertise an available coefficient interval")
+# Screening the lower endpoint preserves unknown bounds and all tied minima.
+lower_study <- study
+is_target <- lower_study$results$outcome == "composite" & lower_study$results$kind == "outcome"
+lower_study$results$Erho2[is_target] <- .9
+lower_study$results$Erho2_lower[is_target] <- .8
+lower_study$results$Erho2_upper[is_target] <- .95
+lower_study$results$Erho2_lower[which(is_target)[1L]] <- NA_real_
+lower_screen <- gt_dstudy_target(lower_study, .8, outcome = "composite", rule = "lower")
+expect(is.na(lower_screen$meets_target[1L]) && is.na(lower_screen$fewest_measurements[1L]) &&
+         all(lower_screen$meets_target[-1L]) && all(lower_screen$estimate == .9) &&
+         all(lower_screen$screen_value[-1L] == .8),
+       "lower-bound screening preserves the point estimate and missing interval")
+known <- which(lower_screen$meets_target)
+expect(all(lower_screen$fewest_measurements[known] ==
+           (lower_screen$measurements_per_object[known] == min(lower_screen$measurements_per_object[known]))) &&
+         identical(attr(lower_screen, "target_context")$comparison, "pointwise_lower_bound"),
+       "every tied minimum among qualifying lower endpoints is identified")
+point_screen <- gt_dstudy_target(lower_study, .9, outcome = "composite")
+expect(all(point_screen$meets_target) && all(point_screen$screen_value == point_screen$estimate),
+       "the default point screen remains independent of interval availability")
+expect_error(gt_dstudy_target(study, .9, outcome = "composite", rule = "lowerish"), "arg",
+             "invalid screening rule is rejected")
 large_grid <- data.frame(outcome = c(1e9, 1e9 - 1, 1e200),
                          Phi = c(1e9, 1e9 + 1, 1e200))
 large <- gt_dstudy_target(gt_dstudy(fit, large_grid), 0, outcome = "composite")

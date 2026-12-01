@@ -47,7 +47,7 @@ print.gt_score <- function(x, ...) {
       !identical(fit$projection$target, "intended_complete_balanced")))
     stop("projection = 'balanced' requires a univariate observed-panel Gaussian fit.", call. = FALSE)
   if (is.null(scale)) {
-    if (!gaussian) stop("For binary, ordinal or nominal fits, explicitly request scale='latent'; use gt_categorical_target() for separately defined observed-score, category-vector or decision targets.", call. = FALSE)
+    if (!gaussian) stop("For binary, ordinal or nominal fits, explicitly request scale='latent' for a latent coefficient. For a scored categorical mean use gt_dstudy(..., scale='observed', codes=...); gt_categorical_target() also offers repeated-panel category and decision targets.", call. = FALSE)
     scale <- "observed"
   }
   if (!is.character(scale) || length(scale) != 1L || is.na(scale)) stop("Specify one coefficient scale.", call. = FALSE)
@@ -470,15 +470,28 @@ gt_reliability <- function(fit, scale = NULL, score = NULL, design = NULL,
 
 # Evaluate balanced allocations using the analytic coefficient definitions
 gt_dstudy <- function(fit, grid, scale = NULL, score = NULL, fixed = character(),
-                      level = 0.95, projection = NULL, bootstrap = NULL, interval_type = NULL) {
+                      level = 0.95, projection = NULL, bootstrap = NULL, interval_type = NULL,
+                      codes = NULL, integration = list()) {
   .gt_check_level(level)
-  interval <- .gt_interval_method(bootstrap, interval_type)
-  if (!is.null(bootstrap)) {
-    .gt_bootstrap_match(fit, bootstrap)
-    if (!is.null(projection))
-      stop("A bootstrap does not support projection = 'balanced' from an observed panel.", call. = FALSE)
+  observed_categorical <- inherits(fit, "gt_fit") && identical(scale, "observed") &&
+    any(vapply(fit$families, function(f) !identical(f$family, "gaussian"), logical(1)))
+  if (observed_categorical) {
+    if (length(fixed) || !is.null(score) || !is.null(projection) || !is.null(bootstrap))
+      stop("Observed categorical D studies require all facets random, category codes, and a complete balanced panel; a composite score, observed-panel projection or bootstrap is unsupported.", call. = FALSE)
+    if (!is.null(interval_type) && !identical(interval_type, "none") && !identical(interval_type, "wald"))
+      stop("For an observed categorical D study use interval_type = 'wald' or 'none'.", call. = FALSE)
+    context <- .gt_observed_context(fit, codes, integration)
+  } else {
+    if (!is.null(codes) || !identical(integration, list()))
+      stop("Category codes and integration controls apply to observed categorical D studies only.", call. = FALSE)
+    interval <- .gt_interval_method(bootstrap, interval_type)
+    if (!is.null(bootstrap)) {
+      .gt_bootstrap_match(fit, bootstrap)
+      if (!is.null(projection))
+        stop("A bootstrap does not support projection = 'balanced' from an observed panel.", call. = FALSE)
+    }
+    context <- .gt_reliability_context(fit, scale, projection)
   }
-  context <- .gt_reliability_context(fit, scale, projection)
   if (!is.data.frame(grid) || !nrow(grid) || !ncol(grid) || anyDuplicated(names(grid)) ||
       any(!names(grid) %in% names(context$counts)) ||
       !all(vapply(grid, is.numeric, logical(1))))
@@ -492,6 +505,8 @@ gt_dstudy <- function(fit, grid, scale = NULL, score = NULL, fixed = character()
   allocation <- as.data.frame(as.list(context$counts), check.names = FALSE)[rep(1L, nrow(grid)), , drop = FALSE]
   rownames(allocation) <- NULL
   allocation[names(grid)] <- grid
+  if (observed_categorical)
+    return(.gt_observed_dstudy(fit, context, allocation, level, interval_type))
   fixed <- .gt_reliability_fixed(fit, fixed, context$counts, context$counts)
   varied <- intersect(names(grid), fixed)
   if (length(varied))
@@ -544,6 +559,12 @@ gt_dstudy <- function(fit, grid, scale = NULL, score = NULL, fixed = character()
   conditioning <- if (conditional && length(record$fixed_components))
     .gt_conditioning_clause(record$fixed_components, record$fixed_component_kinds) else NA_character_
   results$scale <- rep(x$scale, nrow(results))
+  if (!is.null(x$codes)) {
+    results$category_codes <- paste(encodeString(names(x$codes), quote = '"'),
+      format(x$codes, digits = 17L, trim = TRUE), sep = " = ", collapse = "; ")
+    attr(results, "category_codes") <- x$codes
+    attr(results, "integration") <- x$integration
+  }
   results$interval_level <- rep(x$level, nrow(results))
   results$uncertainty_available <- rep(isTRUE(record$available), nrow(results))
   results$uncertainty_reason <- rep(reason, nrow(results))
@@ -631,19 +652,23 @@ as.data.frame.gt_dstudy <- function(x, row.names = NULL, optional = FALSE, ...) 
   table
 }
 
-# Screen only supplied candidates using their point projections. Unknown
-# coefficients stay unknown, and every qualifying minimum-count tie survives.
+# Preserve every qualifying minimum-count tie and flag missing screening values.
 gt_dstudy_target <- function(x, target, coefficient = "Erho2", outcome = NULL,
-                             kind = "outcome") {
+                             kind = "outcome", rule = c("point", "lower")) {
   if (!inherits(x, "gt_dstudy")) stop("Expected a gt_dstudy object.", call. = FALSE)
   .gt_check_target(target)
   .gt_check_coefficient(coefficient)
+  rule <- match.arg(rule)
   if (is.null(kind)) stop("kind must be \"outcome\" or \"composite\".", call. = FALSE)
   table <- .gt_reporting_select(as.data.frame(x), outcome, kind, single = TRUE)
   table$coefficient <- rep(coefficient, nrow(table))
   table$target <- rep(target, nrow(table))
   table$estimate <- table[[coefficient]]
-  table$meets_target <- ifelse(is.finite(table$estimate), table$estimate >= target, NA)
+  table$rule <- rep(rule, nrow(table))
+  table$screen_value <- if (rule == "point") table$estimate else table[[paste0(coefficient, "_lower")]]
+  if (rule == "lower") table$screen_value[!table[[paste0(coefficient, "_interval_available")]]] <- NA_real_
+  table$meets_target <- ifelse(is.finite(table$estimate) & is.finite(table$screen_value),
+                               table$screen_value >= target, NA)
   table$fewest_measurements <- ifelse(is.na(table$meets_target), NA, FALSE)
   qualified <- which(table$meets_target)
   exact <- qualified[table$measurement_count_exact[qualified]]
@@ -655,11 +680,12 @@ gt_dstudy_target <- function(x, target, coefficient = "Erho2", outcome = NULL,
   else table$fewest_measurements[qualified] <- NA
   attr(table, "target_context") <- list(coefficient = coefficient, target = target,
     outcome = unique(table$outcome), kind = kind, scale = x$scale,
-    comparison = "point_estimate", scope = "supplied_candidates_only",
+    comparison = if (rule == "point") "point_estimate" else "pointwise_lower_bound",
+    scope = "supplied_candidates_only",
     batch_status = .gt_batch_status_of(x)$status,
-    note = paste("Fewest measurements among supplied candidates with a known point projection",
-      "meeting the target; ties retained. This is not a global optimum, a cost optimum,",
-      "or a guarantee that a future panel reaches the target."))
+    note = paste("Fewest measurements among supplied candidates with a known screening value",
+      "meeting the target, including all ties. Lower-bound screening uses each allocation's",
+      "available pointwise interval under its reported parameter uncertainty assumptions."))
   rownames(table) <- NULL
   table
 }
@@ -734,6 +760,12 @@ print.gt_reliability <- function(x, ..., digits = 4L, max_rows = 12L) {
 print.gt_dstudy <- function(x, ..., digits = 4L, max_rows = 12L) {
   .gt_print_coefficient_options(digits, max_rows)
   cat("G-theory decision study |", nrow(x$allocations), "allocations |", x$scale, "scale\n")
+  if (!is.null(x$codes)) {
+    cat("Recorded category scores:", paste(encodeString(names(x$codes), quote = '"'),
+      format(x$codes, digits = digits, trim = TRUE), sep = " = ", collapse = ", "), "\n")
+    if (!is.null(x$results$Erho2_integration_se))
+      cat("Columns ending in _integration_se summarize numerical variation across integration shifts.\n")
+  }
   if (length(x$fixed_facets)) cat("Fixed facets:", paste(x$fixed_facets, collapse = ", "), "\n")
   shown <- utils::head(x$results, max_rows)
   allocation <- x$allocations[shown$design_id, , drop = FALSE]

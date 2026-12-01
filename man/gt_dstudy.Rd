@@ -8,18 +8,29 @@
 \description{Computes supported G and Phi coefficients over a grid of instrumentation counts, validating the fitted context once.}
 \usage{
 gt_dstudy(fit, grid, scale = NULL, score = NULL, fixed = character(),
-  level = 0.95, projection = NULL, bootstrap = NULL, interval_type = NULL)
+  level = 0.95, projection = NULL, bootstrap = NULL, interval_type = NULL,
+  codes = NULL, integration = list())
 \method{print}{gt_dstudy}(x, ..., digits = 4L, max_rows = 12L)
 \method{as.data.frame}{gt_dstudy}(x, row.names = NULL, optional = FALSE, ...)
 gt_dstudy_target(x, target, coefficient = "Erho2", outcome = NULL,
-  kind = "outcome")
+  kind = "outcome", rule = c("point", "lower"))
 \method{plot}{gt_dstudy}(x, coefficient = "Erho2", interval = TRUE, ...,
   target = NULL, outcome = NULL, kind = NULL)
 }
 \arguments{
 \item{fit}{A numerically accepted \code{gt_fit} with a complete balanced coded panel.}
 \item{grid}{A nonempty data frame of positive integer facet counts. Columns name declared facets; omitted facets retain their fitted counts.}
-\item{scale}{\code{"observed"} for Gaussian outcomes or explicitly \code{"latent"} for binary, ordinal and nominal outcomes; see \code{\link{gt_reliability}} for the nominal coefficients.}
+\item{scale}{Gaussian outcomes use the observed scale by default. For binary,
+ordinal and nominal outcomes, explicitly select \code{"latent"} or
+\code{"observed"}. See \code{\link{gt_reliability}} for latent coefficients.}
+\item{codes}{Numeric values assigned to recorded categories for a univariate
+observed-scale categorical D-study. Supply a finite score per category.
+Names, if supplied, must match the fitted levels exactly and may appear in
+any order. Unnamed codes follow the fitted family's level order. Binary
+ratings default to 0 and 1. Ordinal scores must increase with category order.
+Nominal scores must distinguish at least two levels.}
+\item{integration}{Named list of numerical settings for observed-scale
+categorical calculations. See Details.}
 \item{score}{Optional composite weights created by \code{gt_score()}.}
 \item{fixed}{Instrumentation facets treated as fixed, as in \code{gt_reliability()}. A fixed facet may not appear in \code{grid}: its universe is exactly its observed levels.}
 \item{level}{Confidence level for the reported coefficient intervals.}
@@ -33,10 +44,15 @@ The \code{projection_target} export identifies the future allocation.
 
 The \code{projection_assumptions} export states its assumptions.}
 \item{bootstrap}{Optional \code{\link{gt_bootstrap}} result for this fit. Each allocation's standard errors and intervals then come from the replicates' projections to that allocation, as in \code{\link{gt_reliability}}. It cannot be combined with \code{projection}.}
-\item{interval_type}{\code{"wald"} without a bootstrap; \code{"percentile"} (default) or \code{"bca"} with one.}
+\item{interval_type}{Defaults to \code{"wald"} without a bootstrap and
+\code{"percentile"} with one. Gaussian and latent analyses can also request
+\code{"bca"} with a bootstrap. An observed-scale categorical study accepts
+\code{"none"} to request point projections only.}
 \item{x}{A \code{gt_dstudy} object.}
 \item{coefficient}{Plot or screen \code{"Erho2"} (default) or \code{"Phi"}.}
 \item{interval}{Draw the interval bounds as vertical segments when the fit supplies them.}
+\item{rule}{Screen the point estimate (\code{"point"}, default), or the
+lower endpoint of its available pointwise interval (\code{"lower"}).}
 \item{target}{One finite coefficient threshold from 0 to 1, chosen and justified
 by the user. Required for screening. Optional in plotting, where \code{NULL}
 omits the reference line.}
@@ -55,7 +71,47 @@ always preserved without syntactic name repair.}
 \item{...}{Additional arguments passed to \code{graphics::plot()}. A named argument such as \code{col}, \code{pch}, \code{ylim}, \code{xlab} or \code{ylab} replaces the corresponding default rather than duplicating it. Reserved in the print and data-frame methods.}
 }
 \value{A \code{gt_dstudy} list with completed allocation rows, coefficient results including standard errors and interval bounds, measurements per object, scale, fixed facets, the uncertainty record, extrapolation flags, and fitting diagnostics. The print method shows allocations and coefficients without expanding fitting diagnostics. Both methods return the object invisibly.}
-\details{\strong{Tabular export.} \code{as.data.frame()} returns an ordinary
+\details{\strong{Means of observed category codes.}
+For a balanced, unbatched, univariate categorical fit with all facets random,
+the reported score is the mean of the supplied codes. The relative coefficient
+\code{Erho2} describes ranking objects under shared future instruments.
+\code{Phi} also includes variation due to replacing instruments that shifts
+all objects. Binary and ordinal projections integrate over their fitted
+thresholds and source variances. For nominal outcomes, the projection
+integrates the fitted softmax category probabilities with their joint
+contrast covariance. The numeric codes enter through the reported mean.
+The returned object records the category-to-score mapping in \code{$codes}.
+Retain the mapping alongside any tabular export.
+The measured object and instrumentation facets are taken from the fitted
+design and can have any valid names. The observed input must contain every
+combination of the coded object and facet levels with the declared replication.
+For a nested child, use a within-parent index (for example, visits 1, 2 and 3
+within each judge) and declare its parent in the design. The joint parent
+and child codes identify the physical visit. Globally unique visit IDs produce
+an incomplete coded Cartesian panel; see \code{\link{gt_design}}.
+Fixed facets, multivariate composites,
+object bootstraps, incomplete-panel projections and declared batch layouts
+are outside this observed-scale categorical method. Exact enumeration covers
+at most twelve instrumentation facets.
+
+For probit or logit models, \code{integration = list(tol = 1e-8)} sets
+the quadrature tolerance (valid range \code{1e-12} to \code{.01}).
+Softmax integration uses reproducible shifted quasi-Monte Carlo points. Its
+defaults are \code{draws = 262144} points per shift and \code{shifts = 8}.
+The columns \code{Erho2_integration_se} and \code{Phi_integration_se}
+summarize variation across shifts. Set \code{draws} and \code{shifts} in
+\code{integration} to change accuracy and memory cost. Compare
+increased integration settings when a design is close to the chosen target.
+
+When available, coefficient intervals propagate uncertainty from the fitted
+parameter covariance at the requested confidence level. A fit whose
+information calculation held covariance components fixed provides
+correspondingly conditional intervals. Inspect the uncertainty record to
+identify them. Request \code{interval_type = "none"} when only the point grid
+is needed. Numerical integration precision and fitted-parameter uncertainty
+are different quantities.
+
+\strong{Tabular export.} \code{as.data.frame()} returns an ordinary
 data frame joining each coefficient row to its allocation by the recorded
 \code{design_id}, even for multivariate results or reordered coefficient
 rows. It preserves coefficient-row order. \code{kind} remains
@@ -72,17 +128,20 @@ and kind, preserving coefficient-row order. The added fields are:
 \itemize{
 \item \code{coefficient} and \code{target}: the chosen criterion.
 \item \code{estimate}: the selected coefficient value.
-\item \code{meets_target}: the point-estimate comparison.
+\item \code{rule} and \code{screen_value}: the chosen rule and the value
+compared with the target.
+\item \code{meets_target}: the result of the chosen comparison.
 \item \code{fewest_measurements}: the qualifying minimum-count flag.
 }
-\code{meets_target} compares the point estimate with the target using
-\code{>=}. It does not screen a confidence limit. An unavailable estimate
-gives \code{NA}, not \code{FALSE}. Among candidates known to meet the target,
+\code{meets_target} compares the unrounded screening value with the target
+using \code{>=}. With \code{rule = "lower"}, an unavailable interval yields
+\code{NA}, even if the point estimate meets the target. An unavailable point
+estimate also gives \code{NA}. Among candidates known to meet the target,
 \code{fewest_measurements} marks all ties at the smallest measurement count,
 including duplicated supplied allocations. Unknown coefficients retain
 \code{NA} in this flag. If no known candidate meets the target, no row is
 marked \code{TRUE}. The \code{target_context} attribute records the chosen
-coefficient, target, outcome, kind, scale, point-estimate comparison,
+coefficient, target, outcome, kind, scale, comparison rule,
 restriction to supplied candidates, and batch status. Other export context is
 retained, including the \code{batch_status} column: a screen of a design that
 declared batches is a screen of coefficients that do not model them.
@@ -95,8 +154,8 @@ candidates rather than reporting a potentially false tie. If a qualifying
 exact small total exists, these larger totals cannot be the minimum.
 
 This helper does not generate allocations, refit models, use monetary costs,
-or find a global optimum. The target is a criterion applied to conditional
-point projections, not a guarantee of reliability in a new panel. Examine
+or find a global optimum. Point and lower-bound screens describe the supplied candidate allocations.
+Searching over pointwise intervals does not give selection-adjusted coverage. Examine
 available intervals, extrapolation flags, and the model's generalization
 assumptions alongside the screen. Default latent discrete delta-method intervals
 require the optional accepted, stable full-information calculation. An explicit
@@ -130,4 +189,19 @@ study <- gt_dstudy(fit, data.frame(rater = c(2, 3, 6)))
 as.data.frame(study)
 gt_dstudy_target(study, target = 0.80, coefficient = "Phi")
 plot(study, coefficient = "Phi", target = 0.80)
+
+# The reported score is the mean of three recorded severity codes.
+# Fix covariances here to keep this small example fast and reproducible.
+panel <- expand.grid(specimen = factor(1:9), judge = factor(1:4))
+categories <- c("low", "moderate", "high")
+panel$grade <- ordered(rep(categories, length.out = nrow(panel)), levels = categories)
+ordinal_fit <- gt_fit(panel, grade ~ specimen + judge, measured = "specimen",
+  family = gt_family("ordinal", levels = categories),
+  control = gt_control(discrete = list(fixed_covariance =
+    list(specimen = matrix(.7), judge = matrix(.25)))))
+observed <- gt_dstudy(ordinal_fit, data.frame(judge = 1:6),
+  scale = "observed", codes = c(low = 0, moderate = 1, high = 3),
+  interval_type = "none")
+decision <- gt_dstudy_target(observed, target = .70)
+decision[which(decision$fewest_measurements), c("allocation_judge", "estimate")]
 }

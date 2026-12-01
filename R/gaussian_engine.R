@@ -215,6 +215,7 @@
   nonzero <- fixed[kind == "singular_nonzero"]
   unknown <- fixed[kind == "unknown"]
   paste(c(clause(fixed[kind == "zero"], "held at zero"),
+          clause(fixed[kind == "specified_fixed_covariance"], "held at the specified covariance"),
           clause(nonzero, paste("held fixed at", possessive(nonzero),
                                 "fitted singular but nonzero covariance")),
           clause(unknown, paste("held fixed at", possessive(unknown), "fitted value"))),

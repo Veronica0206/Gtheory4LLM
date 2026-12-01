@@ -1,7 +1,7 @@
 Package: Gtheory4LLM
 Type: Package
 Title: Generalizability Theory for LLM Subjective Tasks
-Version: 1.0.1
+Version: 1.0.1.9001
 Authors@R: person("Jin", "Liu", email = "Veronica.Liu0206@gmail.com",
     role = c("aut", "cre", "cph"))
 Author: Jin Liu [aut, cre, cph]
@@ -17,9 +17,11 @@ Description: Studies the reliability and generalizability of subjective
     for incomplete univariate panels. Discrete models use dense or sparse
     first-order Laplace approximation with Gaussian latent random effects.
     Supported balanced decision studies compare evaluator, prompt, and
-    replication allocations using observed Gaussian or explicitly requested
-    latent binary and ordinal reliability, with random or fixed facets after
-    Brennan (2001). 'OpenMx' Gaussian fits report asymptotic Wald standard errors
+    replication allocations using observed Gaussian and latent categorical
+    reliability, with random or fixed facets after Brennan (2001). For
+    univariate binary, ordinal and nominal ratings, observed-score decision
+    studies project relative and absolute reliability for a mean of specified
+    category scores in balanced all-random designs. 'OpenMx' Gaussian fits report asymptotic Wald standard errors
     for variance components and delta-method coefficient intervals when
     curvature checks permit them; the 'lme4' route returns point estimates only.
     Discrete fits offer optional full-information latent coefficient intervals,
@@ -72,6 +74,9 @@ Collate:
     'fit.R'
     'methods.R'
     'reliability.R'
+    'observed_dstudy.R'
+    'observed_nominal.R'
+    'observed_uncertainty.R'
     'batch_reliability.R'
     'planning.R'
     'simulation.R'

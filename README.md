@@ -25,7 +25,7 @@ changes add to them. A change that alters a reported value is announced in
 NEWS.md.
 
 <!-- release-identity:start -->
-Source version: **1.0.1**.
+Source version: **1.0.1.9001**.
 For versioned archives, manuals and publication status, see the
 [repository manifest](https://github.com/Veronica0206/Gtheory4LLM/blob/main/artifacts/manifest.json)
 and [GitHub releases](https://github.com/Veronica0206/Gtheory4LLM/releases).
@@ -86,7 +86,7 @@ library(Gtheory4LLM)
 The repository keeps checksummed release files in [`artifacts/`](https://github.com/Veronica0206/Gtheory4LLM/tree/main/artifacts).
 A 0.4.0 bundle, `Gtheory4LLM_0.4.0.tar.gz`, was prepared and tagged but never published; 0.4.1 supersedes it.
 To install this source version, run `R CMD build .`, then
-`R CMD INSTALL Gtheory4LLM_1.0.1.tar.gz`, the archive it creates.
+`R CMD INSTALL Gtheory4LLM_1.0.1.9001.tar.gz`, the archive it creates.
 For the exact checked release archive, use the versioned GitHub release and
 verify its accompanying manifest. Building the vignette
 needs knitr, rmarkdown, and pandoc; using the installed package does not.
@@ -184,6 +184,43 @@ gt_reliability(fit, fixed = "prompt")
 
 A fixed facet's count cannot be changed, and a decision study may not project
 over it.
+
+### Plan a study for the mean of recorded category scores
+
+For a balanced study with random measurement facets, an accepted univariate
+binary, ordinal or nominal fit can project the relative ranking reliability
+and absolute dependability of the mean of numeric category scores. Choose the
+codes to match the score you will report. The small runnable example fixes
+two variance components so the fit is fast. In a study, estimate eligible
+components from your data and request a Hessian when intervals are needed.
+
+```r
+panel <- expand.grid(specimen = factor(1:9), judge = factor(1:4))
+categories <- c("low", "medium", "high")
+panel$grade <- ordered(rep(categories, length.out = nrow(panel)), levels = categories)
+grade_fit <- gt_fit(panel, grade ~ specimen + judge, measured = "specimen",
+              family = gt_family("ordinal", levels = categories),
+              control = gt_control(discrete = list(fixed_covariance =
+                list(specimen = matrix(.7), judge = matrix(.25)))))
+judge_grid <- data.frame(judge = 1:8)
+grade_study <- gt_dstudy(grade_fit, judge_grid, scale = "observed",
+                   codes = c(low = 0, medium = 1, high = 3))
+point <- gt_dstudy_target(grade_study, target = .70)
+point[which(point$fewest_measurements), ]
+lower <- gt_dstudy_target(grade_study, target = .70, rule = "lower")
+lower[which(lower$fewest_measurements), ]
+```
+
+The working example assumes one rating per specimen and judge. For a nested
+facet, use within-parent indices (such as visits 1 to 3 for every judge) to
+supply the complete coded grid. Declare the nesting in the package design.
+
+The point screen in this example first reaches .70 at six judges. The
+lower-bound comparison uses the parameter uncertainty available for the fit. Inspect `grade_study$uncertainty`, including any covariance components held
+fixed, before interpreting it. Missing bounds give unknown qualification.
+Each interval concerns one supplied allocation. Selection across a grid adds
+uncertainty. See `help("gt_dstudy")` for supported designs and integration
+controls.
 
 ### Tables and figures
 
