@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -30,14 +31,20 @@ def verify_candidate(directory: Path, expected_commit: str) -> tuple[dict, Path]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate_directory", type=Path)
+    # The other candidate jobs that run outside the ordinary R-devel check
+    # (Linux arm64, valgrind) keep their records in a directory of their own.
+    parser.add_argument("--evidence-directory", default="nold-evidence",
+                        help="name of the evidence directory created in the checkout")
     arguments = parser.parse_args(argv)
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", arguments.evidence_directory):
+        parser.error("--evidence-directory must be a plain lower-case name such as arm64-evidence")
     # The checkout is a runner-owned bind mount in a root-owned container.
     # Trust only this action checkout for this read, without changing Git config.
     commit = subprocess.check_output(["git", "-c", "safe.directory=" + str(ROOT),
                                       "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     # No evidence files or environment exports exist until every check passes.
     manifest, archive = verify_candidate(arguments.candidate_directory, commit)
-    evidence = ROOT / "nold-evidence"
+    evidence = ROOT / arguments.evidence_directory
     evidence.mkdir(exist_ok=True)
     (evidence / "candidate.json").write_text(json.dumps(manifest, indent=2) + "\n")
     (evidence / "archive-identity.json").write_text(json.dumps({

@@ -109,6 +109,27 @@ class NoLDCandidateIdentityTests(unittest.TestCase):
         self.assertIn("GTHEORY_DISCRETE_SPECIMEN_DIR=" + str(evidence / "specimens") + "\n",
                       env_file.read_text())
 
+    def test_other_candidate_jobs_name_their_own_evidence_directory(self):
+        manifest = self.candidate_with()
+        env_file = self.root / "github-env"
+        with patch.object(VERIFY, "ROOT", self.root), \
+                patch.object(VERIFY.subprocess, "check_output", return_value=self.commit), \
+                patch.dict(os.environ, GITHUB_RUN_ID="123", GITHUB_ENV=str(env_file)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(VERIFY.main(["--evidence-directory", "arm64-evidence",
+                                          str(self.candidate)]), 0)
+        evidence = self.root / "arm64-evidence"
+        self.assertEqual(json.loads((evidence / "candidate.json").read_text()), manifest)
+        self.assertFalse((self.root / "nold-evidence").exists())
+        self.assertIn("GTHEORY_DISCRETE_SPECIMEN_DIR=" + str(evidence / "specimens") + "\n",
+                      env_file.read_text())
+        # A path, an absolute location or an empty name is refused before any
+        # archive is read, so no job can write evidence outside the checkout.
+        for name in ("../elsewhere", "/tmp/evidence", "", "Evidence Dir"):
+            with self.subTest(name=name), self.assertRaises(SystemExit), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                VERIFY.main(["--evidence-directory", name, str(self.candidate)])
+
 
 def nold_job() -> str:
     text = WORKFLOW.read_text(encoding="utf-8")

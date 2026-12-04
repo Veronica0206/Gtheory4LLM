@@ -322,6 +322,115 @@ no_fit <- tryCatch(local$gt_fit(d, "y", design, gt_family("binary", "logit"), co
 stopifnot(inherits(no_fit, "gt_discrete_numerical_failure"), length(no_fit$attempts) > 0L)
 cat("PASS: restart/refinement/diagnostic exceptions preserve inspectable fits and block coefficients; total failure retains attempt records.\n")
 
+# The line-search stall rule (R/discrete.R). L-BFGS-B's status 52 from a tight
+# attempt counts as complete only when the attempt ended where it began, made
+# no unusable evaluation and was given no objective value below its first by
+# more than its relative-reduction tolerance. Each condition is varied alone,
+# and the optimizer's status is never rewritten.
+stall <- internal(".gt_d_line_search_stall")
+completed <- internal(".gt_d_attempt_completed")
+stall_at <- c(a = -0.43, b = -0.15)
+stall_result <- function(code = 52L, par = stall_at, error = NULL, available = TRUE)
+  list(par = par, value = 52.7, convergence = code, result_available = available,
+       attempt = list(error = error))
+stall_seen <- function(first = 52.7, lowest = 52.7)
+  list(first = first, lowest = lowest, evaluations = 21L)
+stall_case <- function(expected, result = stall_result(), seen = stall_seen(), invalid = 0L,
+                       optimizer = "L-BFGS-B") {
+  judged <- stall(result, stall_at, seen, invalid, 1e-10, optimizer)
+  record <- judged$attempt$line_search_stall
+  stopifnot(identical(completed(judged), expected),
+            identical(judged$convergence, result$convergence),
+            identical(record$recognized, expected && result$convergence == 52L),
+            identical(record$invalid_evaluations, as.integer(invalid)),
+            identical(record$objective_evaluations, 21L))
+  record
+}
+stopifnot(!completed(stall_result(52L)), completed(stall_result(0L)))
+stall_case(TRUE, stall_result(0L))
+ended_at_start <- stall_case(TRUE)
+stopifnot(ended_at_start$largest_trial_reduction == 0, ended_at_start$relative_parameter_change == 0)
+near(ended_at_start$allowance, 52.7e-10, 1e-12)
+stall_case(TRUE, seen = stall_seen(52.7, 52.7 * (1 - 1e-12)))
+stall_case(FALSE, seen = stall_seen(52.7, 52.7 * (1 - 1e-8)))
+# An optimizer working in scaled coordinates returns its start to within
+# rounding; the first-step rule's 1e-8 relative measure decides what moved.
+stall_case(TRUE, stall_result(par = stall_at * (1 + 4 * .Machine$double.eps)))
+stall_case(FALSE, stall_result(par = stall_at + c(1e-6, 0)))
+stall_case(FALSE, invalid = 1L)
+stall_case(FALSE, stall_result(error = "injected optimizer error"))
+stall_case(FALSE, stall_result(available = FALSE))
+stall_case(FALSE, seen = stall_seen(Inf, Inf))
+stall_case(FALSE, seen = list(first = NULL, lowest = Inf, evaluations = 21L))
+stall_case(FALSE, stall_result(1L))
+stall_case(FALSE, stall_result(51L))
+stall_case(FALSE, optimizer = "nlminb")
+watch <- internal(".gt_d_objective_watch")(function(par) par)
+for (value in c(3, 5, Inf, 2, 4)) stopifnot(identical(watch$objective(value), value))
+stopifnot(identical(watch$record(), list(first = 3, lowest = 2, evaluations = 5L)))
+
+# End to end on the interior fit above. Its record supplies each start's tight
+# solution. The coarse attempts are replaced by an optimizer that returns that
+# solution, displaced by `offset`, and the tight attempts by one that ends as
+# a stalled line search does: at its start, with status 52, after `trial`.
+tight_solutions <- setNames(interior$diagnostics$stability$tight_parameters,
+                            c("primary", "alternative_1", "alternative_2"))
+stalled_fit <- function(offset, trial) {
+  local <- make_local_fit()
+  local$.gt_d_optimize <- function(at, objective, lower, upper, optimizer_control, label,
+                                   optimizer = "L-BFGS-B", gradient = NULL) {
+    solution <- tight_solutions[[sub("_tight$", "", label)]]
+    injected <- if (grepl("_tight$", label)) function(par, fn, ...) {
+      value <- fn(par)
+      trial(fn, par, solution)
+      list(par = par, value = value, counts = c(`function` = 2L, gradient = 1L),
+           convergence = 52L, message = "ERROR: ABNORMAL_TERMINATION_IN_LNSRCH")
+    } else function(par, fn, ...)
+      list(par = solution + offset, value = fn(solution + offset),
+           counts = c(`function` = 1L, gradient = 1L), convergence = 0L,
+           message = "CONVERGENCE: REL_REDUCTION_OF_F <= FACTR*EPSMCH")
+    optimize(at, objective, lower, upper, optimizer_control, label, injected, gradient = gradient)
+  }
+  local$gt_fit(d, "y", design, gt_family("binary", "logit"), control = control)
+}
+stall_records <- function(fit) Filter(Negate(is.null),
+  lapply(fit$diagnostics$attempts, `[[`, "line_search_stall"))
+# No lower objective was on offer: every tight attempt counts as complete and
+# the fit is the interior fit, with the optimizer's status kept beside it.
+stalled <- stalled_fit(0, function(fn, par, solution) fn(par))
+stalled_stage <- gt_diagnostics(stalled)$stages$optimizer
+stopifnot(stalled$numerically_accepted, stalled$diagnostics$optimizer_completed,
+  identical(stalled$diagnostics$optimizer_code, 52L),
+  identical(stalled$diagnostics$stability$optimizer_codes, rep(52L, 3L)),
+  identical(stalled$diagnostics$stability$attempts_completed, rep(TRUE, 3L)),
+  length(stall_records(stalled)) == 3L,
+  all(vapply(stall_records(stalled), `[[`, logical(1), "recognized")),
+  identical(stalled$covariance_components, interior$covariance_components),
+  identical(stalled_stage$status, "passed"), grepl("line search", stalled_stage$reason, fixed = TRUE),
+  isTRUE(stalled_stage$measurements$line_search_stall$recognized),
+  identical(stalled_stage$measurements$optimizer_code, 52L),
+  nrow(gt_diagnostics(stalled)$attempt_failures) == 0L)
+near(stalled$minus2loglik, interior$minus2loglik, 1e-12)
+near(gt_reliability(stalled, scale = "latent")$per_trait$Erho2,
+     gt_reliability(interior, scale = "latent")$per_trait$Erho2, 1e-12)
+# A trial point that lowers the objective beyond the tolerance shows a decrease
+# was still available: the same status then leaves the fit refused, although
+# the returned point passes the stationarity check.
+unfinished <- suppressWarnings(stalled_fit(c(3e-4, 0), function(fn, par, solution) fn(solution)))
+unfinished_records <- stall_records(unfinished)
+stopifnot(!unfinished$numerically_accepted, !unfinished$diagnostics$optimizer_completed,
+  setequal(unfinished$diagnostics$acceptance_failures,
+           c("optimizer_incomplete", "restart_or_tolerance_stability_failed")),
+  unfinished$diagnostics$outer_stationarity$stationary_within_tolerance,
+  length(unfinished_records) == 3L,
+  !any(vapply(unfinished_records, `[[`, logical(1), "recognized")),
+  all(vapply(unfinished_records, function(r) r$largest_trial_reduction > 10 * r$allowance, logical(1))),
+  identical(gt_diagnostics(unfinished)$stages$optimizer$status, "failed"),
+  nrow(gt_diagnostics(unfinished)$attempt_failures) == 3L,
+  all(grepl("Optimizer status 52", gt_diagnostics(unfinished)$attempt_failures$reason, fixed = TRUE)))
+expect_error(gt_reliability(unfinished, scale = "latent"), "numerically converged")
+cat("PASS: a tight line search that ends at its start with no lower objective counts as complete; any other status-52 ending stays refused.\n")
+
 # A bounded optimizer may evaluate a variance coordinate a few ulps below its
 # lower bound of zero while projecting onto it. That is arithmetic, not a model
 # failure: it must be projected onto the boundary, never turned into an error

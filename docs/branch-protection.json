@@ -10,7 +10,9 @@
       "ubuntu-22.04 / R 4.5.0",
       "R-devel without long double",
       "Exact archive / macos-latest / R release",
-      "Exact archive / windows-latest / R release"
+      "Exact archive / windows-latest / R release",
+      "Linux arm64 in the CRAN check container",
+      "Discrete backend and safety tests under valgrind"
     ]
   },
   "enforce_admins": true,

@@ -63,11 +63,19 @@ class PolicyContextTests(unittest.TestCase):
         self.assertTrue(exact <= CHECK.workflow_job_names(ROOT))
         self.assertTrue(exact <= set(POLICY["required_status_checks"]["contexts"]))
 
+    def test_both_additional_issue_checks_are_independently_required(self):
+        # The platforms on which CRAN's additional checks of 1.0.0 failed.
+        additional = {"Linux arm64 in the CRAN check container",
+                      "Discrete backend and safety tests under valgrind"}
+        self.assertTrue(additional <= CHECK.workflow_job_names(ROOT))
+        self.assertTrue(additional <= set(POLICY["required_status_checks"]["contexts"]))
+
     def test_the_prose_counts_the_contexts_it_lists(self):
         # The policy document is the authoritative admin instruction, so a count
         # in it that disagrees with the payload is a defect in the instruction.
         words = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five",
-                 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+                 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten",
+                 11: "eleven", 12: "twelve"}
         expected = words[len(POLICY["required_status_checks"]["contexts"])]
         document = (ROOT / "docs/REPOSITORY_POLICY.md").read_text(encoding="utf-8")
         self.assertIn(f"The {expected} contexts below", document,

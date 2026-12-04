@@ -1,3 +1,67 @@
+# Gtheory4LLM 1.0.1 — submission draft, not submitted
+
+CRAN asked for the "Additional issues" shown on the 1.0.0 check page to be
+corrected before 2027-01-11. All thirteen regular check flavors of 1.0.0 are
+OK. This version corrects both additional issues. The draft records the source
+change and the local checks of December 4, 2026; the checks of the submission
+archive are added once the candidate workflow has built and checked it.
+
+## The two additional issues and their corrections
+
+- **valgrindExtra** (R-devel r91013, x86-64 Fedora, run of 2026-12-01):
+  `tests/package-discrete-backend.R` stopped at an exact comparison of the
+  conditional-mode penalty with the literal `1e100`. R's parser accumulates a
+  decimal literal in long double. An emulation of that parser gives
+  `0x1.249ad2594c37dp+332` with a 64-bit significand, the constant of a
+  natively installed package, and `0x1.249ad2594c37ep+332` with the 53-bit
+  significand valgrind provides, the value the test file's literal takes when
+  the file is parsed under valgrind. The test now compares the ratio to one.
+  No other shipped test compares a parsed literal of this size exactly, and
+  the other 53 test files passed in that valgrind run. The valgrind check
+  recorded below for the first 1.0.0 upload ran on aarch64, where long double
+  is not the x87 extended type, so it could not show this.
+- **linux-arm64** (R 4.6.2, Ubuntu 26.04, run of 2026-11-29):
+  `tests/package-smoke.R` required numerical acceptance of an ordinal fit with
+  fixed zero covariance, and the fit was refused. The check stopped there, so
+  the ten later test files did not run. The mechanism was reproduced with the
+  released archive on macOS arm64 by reordering that test's 48 rows: 50 of 300
+  binary, 28 of 300 ordinal and 3 of 300 nominal fits were refused, every one
+  because a tight L-BFGS-B attempt that started within rounding of the optimum
+  ended at its start with status 52 after 21 evaluations, and all 903 fits
+  (the three original orders included) matched the closed-form -2
+  log-likelihood within 1.1e-13. A tight attempt of this kind now counts as
+  complete when every evaluation in it was usable and none lowered the
+  objective beyond the attempt's relative-reduction tolerance; NEWS.md states
+  the rule and what it leaves unchanged. With the rule, none of the 900
+  reordered fits is refused. The refusal on arm64 Linux itself has not been
+  inspected beyond CRAN's log, which shows the refusal and not its reason; the
+  candidate workflow's Linux arm64 job prints the attempt records of those
+  fits in the container CRAN's check uses.
+
+## Local checks of the 1.0.1 source, macOS arm64, R 4.5.3
+
+Run on December 4, 2026 on the source of this version, on one core unless
+stated. They are checks of the source, not of a submission archive.
+
+- All 54 installed test files passed at CRAN size (`NOT_CRAN` unset) in 98
+  seconds.
+- None of the 900 reordered smoke fits was refused. The 81 fits that 1.0.0
+  refused were accepted with status 52 kept in their records, and the -2
+  log-likelihood varied by at most 1.3e-13 across row orders.
+- With every conditional negative log-likelihood moved by -1, 0 or +1 unit in
+  the last place under six seeds, all 54 installed test files passed under
+  each seed (two cores). The released 1.0.0 failed `tests/package-preflight.R`
+  under two of those seeds.
+- Five weakened variants of the stall rule each made
+  `tests/package-discrete-safety.R` fail.
+- `R CMD check` of a locally staged `Gtheory4LLM_1.0.1.tar.gz`, with its
+  tests excluded because they ran separately as above, ended with
+  `Status: OK`.
+
+Not run locally: the full source gate, a complete `R CMD check` with tests
+and `--as-cran`, Linux arm64 and x86-64 valgrind. The candidate workflow runs them; its results for
+the submission archive are to be recorded here before submission.
+
 # Gtheory4LLM 1.0.0 CRAN resubmission record
 
 ## November 1, 2026 — response to the incoming check-time NOTE

@@ -77,8 +77,12 @@ near(mode(prep$start, prep, backend, ctl), first$nll, 1e-14)
 truncated <- mode(prep$start, prep, backend,
                   control(list(inner_maxit = 1L, inner_tol = 1e-12)), details = TRUE)
 stopifnot(!truncated$valid, !truncated$inner_converged)
-stopifnot(mode(prep$start, prep, backend,
-  control(list(inner_maxit = 1L, inner_tol = 1e-12))) == 1e100)
+# The penalty is compared through a ratio. A decimal literal this large is not
+# read to the same double under every arithmetic: valgrind keeps no extended
+# precision, so this file's 1e100 parsed there differs in its last bit from the
+# constant of a package installed natively, and an exact comparison fails.
+near(mode(prep$start, prep, backend,
+  control(list(inner_maxit = 1L, inner_tol = 1e-12))) / 1e100, 1, 1e-12)
 
 bad_groups <- groups; bad_groups$item$nlevels <- 2
 expect_error(make_backend(bad_groups, factors, prep$n, prep$q), "group indices")

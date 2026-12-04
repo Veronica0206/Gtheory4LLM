@@ -4,6 +4,15 @@ See [NEWS](../NEWS.md) for version history and [limitations](LIMITATIONS.md)
 for implementation boundaries. The historical checkpoints below retain their
 dated evidence.
 
+## 1.0.1 maintenance source, December 2026
+
+CRAN carries 1.0.0. Its check page lists two additional issues, on Linux arm64
+and under valgrind, and CRAN asked for a correction before 2027-01-11. The
+1.0.1 source contains that correction: the discrete engine's line-search stall
+rule and one test comparison, described in [NEWS](../NEWS.md) and in the
+[submission draft](../cran-comments.md). No 1.0.1 archive has been prepared,
+tagged or submitted.
+
 ## 1.0.0 CRAN resubmission record, November 1, 2026
 
 The same filename, `Gtheory4LLM_1.0.0.tar.gz`, identifies three builds.
