@@ -40,7 +40,7 @@ into subdirectories without silently removing them from the release gate.
 | `package-discrete-controls.R` | Discrete control surface and trial budgets |
 | `package-discrete-domain.R` | Declared numerical domains, unchanged likelihood outside default bounds, natural-boundary and overflow refusals, actual artificial contact, and serialized diagnostic reconstruction |
 | `package-discrete-scaling.R` | Explicit per-attempt coordinate scaling against known curvature and independently accepted estimated dense/sparse fits |
-| `package-discrete-safety.R` | Discrete failure handling |
+| `package-discrete-safety.R` | Discrete failure handling and the line-search stall rule |
 | `package-discrete-backend.R` | Independent dense matrix, curvature and mode contracts |
 | `package-development.R` | Development API dispatch, fixed-zero information, categorical targets/planning, fixed call covariance and observed-row Gaussian projection |
 | `package-discrete-information.R` | Estimated interior binary/ordinal covariance and full nuisance-parameter information, with latent coefficient SEs checked against `clmm`; uses the shipped fixture in `tests/fixtures/` |
@@ -189,7 +189,7 @@ Installed-package tests need the package installed; do not mistake a globally
 installed older version for the source under review. The full source gate is
 `python3 scripts/run_validation.py --scope source`.
 
-The current planning suites describe computation under development version 1.0.0.9000.
+The current planning suites describe computation under version 1.0.1.
 Their small simulation runs exercise software contracts; they do not recommend
 a pilot size or establish confidence-interval coverage. Run the full source gate
 against the current source archive separately from the unchanged retained

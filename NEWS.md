@@ -1,7 +1,7 @@
-# Gtheory4LLM 1.0.0.9000 (development)
+# Gtheory4LLM 1.0.1
 
 <!-- release-identity:start -->
-Source version: **1.0.0.9000**.
+Source version: **1.0.1**.
 For versioned archives, manuals and publication status, see the
 [repository manifest](https://github.com/Veronica0206/Gtheory4LLM/blob/main/artifacts/manifest.json)
 and [GitHub releases](https://github.com/Veronica0206/Gtheory4LLM/releases).
@@ -9,9 +9,53 @@ These repository records are excluded from the package archive; this source
 version does not assert that a corresponding release has been published.
 <!-- release-identity:end -->
 
-This development line follows the 1.0.0 release, which CRAN published on
-2026-11-01. The published 1.0.0 archive, its numerical engines, acceptance
-rules and every estimate are unchanged.
+This maintenance version corrects the two additional issues CRAN reported for
+1.0.0, on Linux arm64 and under valgrind. One rule of the discrete engine
+changes: what counts as a completed optimizer attempt. No tolerance changes,
+and the Gaussian engines are untouched.
+
+## Discrete optimizer completion
+
+- A tight L-BFGS-B attempt whose line search ends where the attempt began
+  (status 52, `ABNORMAL_TERMINATION_IN_LNSRCH`) now counts as complete when
+  every evaluation made during the attempt was usable and no objective value
+  the optimizer was given lay below the first by more than the attempt's
+  relative-reduction tolerance (1e-10 by default), the
+  criterion under which L-BFGS-B reports convergence after a successful step.
+  A tight attempt starts at the coarse solution. When that solution is already
+  within rounding of the optimum no representable decrease is left, and the
+  last bits of the objective, which differ between platforms, decide whether
+  the line search then ends with status 0 or 52. Version 1.0.0 required
+  status 0 and refused such fits: CRAN's Linux arm64 check refused the ordinal
+  fit of `tests/package-smoke.R`, whose likelihood has a closed form.
+- Every other acceptance condition is unchanged: the independent stationarity
+  check, the comparison of restarts, the tight conditional mode, the bound
+  check and all tolerances. A status-52 attempt that made an unusable
+  evaluation, was given a lower objective beyond the tolerance or ended away
+  from its start stays incomplete, as does every other nonzero status.
+  `nlminb` attempts are not covered. A fit whose tight attempts all ended with
+  status 0 follows the path it followed in 1.0.0.
+- The record keeps the optimizer's own status. Each tight attempt carries
+  `line_search_stall`, with the decision and the measurements it read;
+  `stability$attempts_completed` stands beside `stability$optimizer_codes`;
+  the optimizer stage of `gt_diagnostics()` names a recognized stall in its
+  reason; and the printed fit status does not list one as a rejected attempt.
+  The boundary escape runs after a recognized stall as after status 0.
+
+## Tests and checks
+
+- `tests/package-discrete-backend.R` compares the conditional-mode penalty with
+  `1e100` through a ratio. CRAN's valgrind check of 1.0.0 failed on the exact
+  comparison: valgrind keeps no extended precision, and R's parser, which
+  accumulates a decimal literal in long double, reads `1e100` there one unit in
+  the last place away from the constant of a natively installed package.
+- `tests/package-discrete-safety.R` varies each condition of the stall rule
+  alone and runs two fits through an injected optimizer: one stalled at the
+  solution, accepted with the estimates of the ordinary fit, and one stalled
+  where a lower objective was on offer, refused.
+- The candidate workflow checks the exact archive on Linux arm64, in the
+  container CRAN's arm64 check uses, and runs the two changed test files under
+  valgrind on x86-64.
 
 ## Documentation
 

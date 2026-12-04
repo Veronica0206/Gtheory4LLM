@@ -111,6 +111,53 @@ def assert_exact_platform_candidates(text):
         raise AssertionError("Platform candidates must be checked without rebuilding or skipping gates")
 
 
+def job_text(text, job_id):
+    match = re.search(rf"(?ms)^  {re.escape(job_id)}:\n(.*?)(?=^  [A-Za-z][\w-]*:\n|\Z)", text)
+    if match is None:
+        raise AssertionError(f"Missing job {job_id}")
+    return match[1]
+
+
+def assert_additional_issue_jobs(text):
+    """The arm64 and valgrind jobs must test the candidate's own bytes, as gates."""
+    required = {
+        "linux-arm64": (
+            "needs: build-release", "runs-on: ubuntu-24.04-arm",
+            "image: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:",
+            "name: cran-candidate-built-${{ github.sha }}",
+            'python3 .github/nold/verify_candidate.py --evidence-directory arm64-evidence "$RUNNER_TEMP/candidate"',
+            'Sys.info()[["machine"]] == "aarch64"',
+            'R CMD INSTALL "$ARCHIVE" --library=mylib --use-vanilla',
+            'R CMD check "$ARCHIVE" --library=mylib --install=check:install.log '
+            "--no-manual --no-vignettes --no-stop-on-test-error || status=$?",
+            "_R_CHECK_FORCE_SUGGESTS_: false", "NOT_CRAN: 'false'",
+            "grep -q -E '^Status: (OK|[0-9]+ NOTEs?)$'", "if: always()",
+            "name: arm64-evidence-${{ github.sha }}",
+        ),
+        "valgrind": (
+            "needs: build-release", "runs-on: ubuntu-24.04", "r-version: devel",
+            "name: cran-candidate-built-${{ github.sha }}",
+            'python .github/nold/verify_candidate.py --evidence-directory valgrind-evidence "$RUNNER_TEMP/candidate"',
+            ".Machine$longdouble.digits == 64L",
+            'R CMD INSTALL --no-docs --library="$RUNNER_TEMP/lib" "$ARCHIVE"',
+            "for name in package-discrete-backend package-discrete-safety; do",
+            'R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --vanilla -f '
+            '"$RUNNER_TEMP/unpacked/Gtheory4LLM/tests/$name.R"',
+            "grep -q 'ERROR SUMMARY'", 'exit "$status"', "NOT_CRAN: 'false'", "if: always()",
+            "name: valgrind-evidence-${{ github.sha }}",
+        ),
+    }
+    forbidden = ("cran_readiness.py build", "R CMD build", "continue-on-error:", "--no-tests",
+                 ":latest")
+    for job_id, fragments in required.items():
+        job = job_text(text, job_id)
+        missing = [fragment for fragment in fragments if fragment not in job]
+        if missing:
+            raise AssertionError(f"{job_id} lost part of its candidate contract: {missing}")
+        if any(fragment in job for fragment in forbidden):
+            raise AssertionError(f"{job_id} must check the built candidate in a pinned environment, as a gate")
+
+
 class WorkflowContractTests(unittest.TestCase):
     def test_current_workflows_cover_all_changed_files_and_pin_actions(self):
         self.assertEqual({p.name for p in WORKFLOWS.glob("*.yml")}, EXPECTED)
@@ -174,6 +221,33 @@ class WorkflowContractTests(unittest.TestCase):
         for changed in mutations:
             with self.assertRaises(AssertionError):
                 assert_exact_platform_candidates(changed)
+
+    def test_additional_issue_jobs_check_the_candidate_on_cran_s_failing_platforms(self):
+        original = (WORKFLOWS / "cran-readiness.yml").read_text(encoding="utf-8")
+        assert_additional_issue_jobs(original)
+        mutations = [
+            original.replace("runs-on: ubuntu-24.04-arm", "runs-on: ubuntu-24.04"),
+            original.replace("ghcr.io/r-devel/rcheckserver/ubuntu@sha256:"
+                             "c453aab222ba1e5a44c17bb8dae7c4d16ec145ca322b42e8ec5e75255892cdd1",
+                             "ghcr.io/r-devel/rcheckserver/ubuntu:latest"),
+            original.replace("--evidence-directory arm64-evidence ", ""),
+            original.replace("--no-vignettes --no-stop-on-test-error || status=$?",
+                             "--no-vignettes --no-tests || status=$?"),
+            original.replace("grep -q -E '^Status: (OK|[0-9]+ NOTEs?)$'", "grep -q '^Status:'"),
+            original.replace("R -d valgrind --vanilla -f", "R --vanilla -f"),
+            original.replace("package-discrete-backend package-discrete-safety; do",
+                             "package-discrete-safety; do"),
+            original.replace("grep -q 'ERROR SUMMARY'", "true"),
+            original.replace('          exit "$status"\n', ""),
+            original.replace("    name: Discrete backend and safety tests under valgrind\n",
+                             "    name: Discrete backend and safety tests under valgrind\n"
+                             "    continue-on-error: true\n"),
+        ]
+        for index, changed in enumerate(mutations):
+            with self.subTest(mutation=index):
+                self.assertNotEqual(changed, original)
+                with self.assertRaises(AssertionError):
+                    assert_additional_issue_jobs(changed)
 
     @unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "Unix Bash is needed for the macOS tool setup")
     def test_macos_tidy_setup_selects_modern_tool_and_stops_on_failure(self):

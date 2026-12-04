@@ -418,3 +418,200 @@ jobs:
             nold-evidence/reference-final/
           if-no-files-found: error
           retention-days: 90
+
+  linux-arm64:
+    name: Linux arm64 in the CRAN check container
+    needs: build-release
+    defaults:
+      run:
+        shell: bash
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    container:
+      # CRAN's additional Linux arm64 check (r-devel/linux-arm64-checks) runs
+      # in this image under its "latest" tag, which is rebuilt daily. Pinned by
+      # digest like the noLD image: this is the build of 2026-12-04, Ubuntu
+      # 26.04 with the current R release. Refresh the digest deliberately.
+      image: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:c453aab222ba1e5a44c17bb8dae7c4d16ec145ca322b42e8ec5e75255892cdd1
+    env:
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      MAKEFLAGS: -j4
+      # As on CRAN's check farm: the long test comparisons stay off.
+      NOT_CRAN: 'false'
+    steps:
+      - name: Install the tools the checkout and the candidate verifier need
+        # Before the checkout, so that it is a Git checkout whose commit the
+        # verifier can read.
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq git python3
+          git --version
+          python3 --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fetch the candidate archive
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: cran-candidate-built-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify archive size, SHA-256, version and source commit
+        run: python3 .github/nold/verify_candidate.py --evidence-directory arm64-evidence "$RUNNER_TEMP/candidate"
+      - name: Require Linux on arm64
+        run: |
+          Rscript -e 'stopifnot(Sys.info()[["sysname"]] == "Linux", Sys.info()[["machine"]] == "aarch64"); cat("Linux arm64: confirmed\n")'
+      - name: Describe the platform
+        run: |
+          {
+            Rscript -e 'cat(R.version.string, "\n"); cat("long double:", capabilities("long.double"), "| digits", .Machine$longdouble.digits, "\n"); cat("BLAS:", extSoftVersion()[["BLAS"]], "\nLAPACK:", La_library(), La_version(), "\n"); print(getOption("repos"))'
+            head -3 /etc/os-release
+            grep -m1 -E 'model name|CPU part' /proc/cpuinfo || true
+            gcc --version | sed -n '1p'
+            for v in CC CFLAGS FC FFLAGS; do printf '%s = %s\n' "$v" "$(R CMD config $v)"; done
+          } | tee "$GITHUB_WORKSPACE/arm64-evidence/platform.txt"
+      - name: Install the dependencies
+        # From the repositories the image configures, as CRAN's arm64 check
+        # does with install.packages(dependencies = TRUE).
+        run: |
+          Rscript -e 'options(Ncpus = 4L); wanted <- c("OpenMx", "Matrix", "lme4", "ordinal", "knitr", "rmarkdown"); need <- setdiff(wanted, rownames(installed.packages())); if (length(need)) install.packages(need); stopifnot(all(vapply(wanted, requireNamespace, logical(1), quietly = TRUE))); ip <- installed.packages()[, c("Package", "Version")]; ip <- ip[order(ip[, "Package"]), ]; write.csv(ip, file.path(Sys.getenv("GITHUB_WORKSPACE"), "arm64-evidence", "installed-packages.csv"), row.names = FALSE); print(ip[wanted, ], quote = FALSE)'
+      - name: Install the exact archive
+        # With the options CRAN's arm64 check uses; the check below reuses
+        # this installation and its log.
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/arm64-evidence/check/mylib"
+          cd "$GITHUB_WORKSPACE/arm64-evidence/check"
+          R CMD INSTALL "$ARCHIVE" --library=mylib --use-vanilla 2>&1 | tee install.log
+      - name: Show how the fits CRAN reported end on this build
+        # Evidence, recorded before the gate so that a refused check still
+        # leaves it; the script's own failure would fail the job.
+        run: |
+          set -euo pipefail
+          Rscript --vanilla .github/additional-issues/smoke_fits.R "$GITHUB_WORKSPACE/arm64-evidence/check/mylib" 2>&1 | tee "$GITHUB_WORKSPACE/arm64-evidence/smoke-fits.txt"
+      - name: Check the exact archive
+        # CRAN's arm64 command, continuing past a failed test file so that
+        # every one is reported. That check flags an ERROR or a WARNING.
+        env:
+          _R_CHECK_FORCE_SUGGESTS_: false
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE/arm64-evidence/check"
+          status=0
+          R CMD check "$ARCHIVE" --library=mylib --install=check:install.log --no-manual --no-vignettes --no-stop-on-test-error || status=$?
+          log=$(find . -name 00check.log)
+          grep -E '^Status:|\.\.\. (ERROR|WARNING|NOTE)' "$log" || true
+          if [ "$status" -ne 0 ]; then echo "R CMD check exited with status $status"; tail -80 "$log"; exit 1; fi
+          if ! grep -q -E '^Status: (OK|[0-9]+ NOTEs?)$' "$log"; then echo "The check ended with an ERROR or a WARNING"; tail -80 "$log"; exit 1; fi
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: arm64-evidence-${{ github.sha }}
+          path: |
+            arm64-evidence/*.json
+            arm64-evidence/*.txt
+            arm64-evidence/*.csv
+            arm64-evidence/check/install.log
+            arm64-evidence/check/**/00check.log
+            arm64-evidence/check/**/tests/*.Rout
+            arm64-evidence/check/**/tests/*.Rout.fail
+            arm64-evidence/specimens/
+          if-no-files-found: error
+          retention-days: 90
+
+  valgrind:
+    name: Discrete backend and safety tests under valgrind
+    needs: build-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: r-lib/actions/setup-r@465b7d8e732ca3921382b1674c59bada9cbf3399 # v2
+        with:
+          r-version: devel
+          use-public-rspm: false
+          cran: https://cran.r-project.org
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.12'
+      - name: Install valgrind and compilation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind libc6-dbg cmake libnlopt-dev libcurl4-openssl-dev libssl-dev libxml2-dev
+          valgrind --version
+      - uses: r-lib/actions/setup-r-dependencies@465b7d8e732ca3921382b1674c59bada9cbf3399 # v2
+        with:
+          packages: any::OpenMx
+          dependencies: 'c("Depends", "Imports", "LinkingTo")'
+          upgrade: 'TRUE'
+      - name: Fetch the candidate archive
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: cran-candidate-built-${{ github.sha }}
+          path: ${{ runner.temp }}/candidate
+      - name: Verify archive size, SHA-256, version and source commit
+        run: python .github/nold/verify_candidate.py --evidence-directory valgrind-evidence "$RUNNER_TEMP/candidate"
+      - name: Require x86-64 Linux, where valgrind keeps no extended precision
+        shell: bash
+        run: |
+          Rscript -e 'stopifnot(Sys.info()[["sysname"]] == "Linux", Sys.info()[["machine"]] %in% c("x86_64", "amd64"), isTRUE(unname(capabilities("long.double"))), .Machine$longdouble.digits == 64L); cat(R.version.string, "| x86-64 Linux with 80-bit long double: confirmed\n")' | tee "$GITHUB_WORKSPACE/valgrind-evidence/platform.txt"
+      - name: Install the exact archive natively
+        # As CRAN's valgrind check does: the package is installed by R itself
+        # and only the tests run under valgrind.
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lib" "$RUNNER_TEMP/unpacked"
+          R CMD INSTALL --no-docs --library="$RUNNER_TEMP/lib" "$ARCHIVE"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/unpacked"
+      - name: Show how a large decimal literal is read natively and under valgrind
+        # Evidence, recorded before the gate: the two readings of 1e100 are
+        # what the exact comparison in the 1.0.0 test depended on.
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "== native"
+            R --vanilla -s -f .github/additional-issues/literal_parse.R --args "$RUNNER_TEMP/lib"
+            echo "== under valgrind"
+            R -d valgrind --vanilla -s -f .github/additional-issues/literal_parse.R --args "$RUNNER_TEMP/lib" 2>&1
+          } | tee "$GITHUB_WORKSPACE/valgrind-evidence/literal-parse.txt"
+      - name: Run the two test files under valgrind
+        # tests/package-discrete-backend.R is the file CRAN's valgrind check of
+        # 1.0.0 failed; tests/package-discrete-safety.R holds the tests of the
+        # line-search stall rule. A file passes when R exits with status zero
+        # and its output carries valgrind's own summary.
+        env:
+          # r-lib/actions/setup-r exports NOT_CRAN=true; CRAN's run has none.
+          NOT_CRAN: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/valgrind-evidence/tests"
+          status=0
+          for name in package-discrete-backend package-discrete-safety; do
+            out="$GITHUB_WORKSPACE/valgrind-evidence/tests/$name.Rout"
+            if R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --vanilla -f "$RUNNER_TEMP/unpacked/Gtheory4LLM/tests/$name.R" > "$out" 2>&1; then
+              echo "ok: $name"
+            else
+              echo "FAILED: $name"
+              tail -60 "$out"
+              status=1
+            fi
+            if ! grep -q 'ERROR SUMMARY' "$out"; then
+              echo "$name: no valgrind summary in the output, so the file did not run under valgrind"
+              status=1
+            fi
+            grep -E '^PASS|ERROR SUMMARY' "$out" || true
+          done
+          exit "$status"
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: valgrind-evidence-${{ github.sha }}
+          path: |
+            valgrind-evidence/*.json
+            valgrind-evidence/*.txt
+            valgrind-evidence/tests/
+          if-no-files-found: error
+          retention-days: 90

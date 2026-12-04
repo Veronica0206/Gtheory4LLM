@@ -522,6 +522,61 @@
   optimizer_control
 }
 
+# L-BFGS-B ends an attempt with status 52 when its line search finds no
+# acceptable step. A tight attempt that begins within rounding of a stationary
+# point is in that position at its first iteration: the decrease still
+# available is smaller than the objective can represent, so no trial point
+# passes the sufficient-decrease test and the attempt ends where it began.
+# Whether that happens is decided by the last bits of the objective, which
+# differ between platforms and math libraries. Such an attempt counts as
+# complete when it ended where it began (the first-step rule's 1e-8 relative
+# measure), every evaluation made during it was usable, and no objective value
+# the optimizer was given lay below the first by more than the attempt's own
+# relative-reduction tolerance, the criterion under which L-BFGS-B reports
+# convergence after a successful step. The optimizer's status stays in the
+# record beside the measurements this rule read. The independent stationarity
+# check, the restart comparison and every other acceptance condition are
+# unchanged, and nlminb attempts are not covered.
+.gt_d_objective_watch <- function(objective) {
+  seen <- new.env(parent = emptyenv())
+  seen$first <- NULL
+  seen$lowest <- Inf
+  seen$evaluations <- 0L
+  list(objective = function(par) {
+    value <- objective(par)
+    if (is.null(seen$first)) seen$first <- value
+    if (is.numeric(value) && length(value) == 1L && is.finite(value))
+      seen$lowest <- min(seen$lowest, value)
+    seen$evaluations <- seen$evaluations + 1L
+    value
+  }, record = function() list(first = seen$first, lowest = seen$lowest,
+                              evaluations = seen$evaluations))
+}
+
+.gt_d_line_search_stall <- function(result, at, seen, invalid, reltol, optimizer) {
+  first <- seen$first
+  measured <- is.numeric(first) && length(first) == 1L && is.finite(first) &&
+    is.finite(seen$lowest)
+  reduction <- if (measured) first - seen$lowest else NA_real_
+  allowance <- if (measured) reltol * max(abs(first), abs(seen$lowest), 1) else NA_real_
+  moved <- if (is.numeric(result$par) && length(result$par) == length(at))
+    max(c(0, abs(result$par - at) / pmax(1, abs(at)))) else NA_real_
+  recognized <- identical(optimizer, "L-BFGS-B") && isTRUE(result$result_available) &&
+    is.null(result$attempt$error) && identical(result$convergence, 52L) &&
+    identical(as.integer(invalid), 0L) && !is.na(moved) && moved <= 1e-8 &&
+    measured && reduction <= allowance
+  result$attempt$line_search_stall <- list(recognized = recognized,
+    largest_trial_reduction = reduction, allowance = allowance,
+    relative_parameter_change = moved,
+    objective_evaluations = seen$evaluations, invalid_evaluations = as.integer(invalid))
+  result
+}
+
+# The one definition of a completed tight attempt read by the boundary escape,
+# the restart comparison and the acceptance decision.
+.gt_d_attempt_completed <- function(result)
+  identical(result$convergence, 0L) || isTRUE(result$attempt$line_search_stall$recognized)
+
 .gt_d_optimize <- function(at, objective, lower, upper, optimizer_control,
                             label, optimizer = "L-BFGS-B", gradient = NULL) {
   # A function is allowed internally for failure-injection tests only. Public
@@ -1372,15 +1427,26 @@
                                                           tight_warm_control) else
     if (explicit_roles)
     .gt_d_numerical_gradient(tight_probe_objective, tight_steps, lower, upper)
-  optimize_tight <- function(at, label) {
+  # One tight optimizer attempt, with the measurements the line-search stall
+  # rule reads: the objective values the optimizer was given and the number of
+  # evaluations during the attempt that it could not use.
+  tight_attempt <- function(at, label) {
     begin_attempt()
     attempt_control <- .gt_d_optimizer_metric(at, prep$n,
       list(maxit = control$maxit,
         factr = validation_control$reltol / .Machine$double.eps,
         pgtol = 1e-7, ndeps = tight_steps, trace = control$trace), control$optimizer_scaling)
-    result <- .gt_d_optimize(at, tight_attempt_objective, lower, upper,
+    watch <- .gt_d_objective_watch(tight_attempt_objective)
+    invalid_before <- evaluations$summary()$invalid
+    result <- .gt_d_optimize(at, watch$objective, lower, upper,
       attempt_control, label,
       optimizer = control$optimizer, gradient = tight_gradient)
+    .gt_d_line_search_stall(result, at, watch$record(),
+      evaluations$summary()$invalid - invalid_before, validation_control$reltol,
+      control$optimizer)
+  }
+  optimize_tight <- function(at, label) {
+    result <- tight_attempt(at, label)
     attempts[[length(attempts) + 1L]] <<- result$attempt
     if (escape) result <- escape_tight(result, label)
     result
@@ -1399,19 +1465,12 @@
     rounds <- list()
     for (round in seq_len(3L)) {
       if (!isTRUE(result$result_available) || !is.null(result$attempt$error) ||
-          !identical(result$convergence, 0L)) break
+          !.gt_d_attempt_completed(result)) break
       step <- .gt_d_boundary_escape_step(result$par, prep, groups, setup, validation_control, .laplace,
                                          lower, upper)
       rounds[[length(rounds) + 1L]] <- step$record
       if (!isTRUE(step$moved)) break
-      begin_attempt()
-      attempt_control <- .gt_d_optimizer_metric(step$parameters, prep$n,
-        list(maxit = control$maxit,
-          factr = validation_control$reltol / .Machine$double.eps,
-          pgtol = 1e-7, ndeps = tight_steps, trace = control$trace), control$optimizer_scaling)
-      moved <- .gt_d_optimize(step$parameters, tight_attempt_objective, lower, upper,
-        attempt_control, paste0(label, "_escape_", round),
-        optimizer = control$optimizer, gradient = tight_gradient)
+      moved <- tight_attempt(step$parameters, paste0(label, "_escape_", round))
       moved$attempt$boundary_escape <- step$record
       attempts[[length(attempts) + 1L]] <<- moved$attempt
       if (!isTRUE(moved$result_available) || !is.null(moved$attempt$error) ||
@@ -1580,15 +1639,17 @@
     .gt_d_fit_distance(x$par, fit$par, prep, setup)
   }, numeric(1))
   candidate_codes <- vapply(candidates, `[[`, integer(1), "convergence")
+  candidates_completed <- vapply(candidates, .gt_d_attempt_completed, logical(1))
   stability <- list(checked = length(alternatives) > 0L,
     stable = length(alternatives) > 0L && !computation_failed &&
-      tight_final_mode && all(candidate_codes == 0L) &&
+      tight_final_mode && all(candidates_completed) &&
       all(objective_difference <= control$stability_objective_tol) &&
       all(parameter_difference <= control$stability_parameter_tol),
     primary_optimizer_code = primary_fit$convergence,
     primary_objective_at_tighter_tolerance = if (is.null(primary_tight$value)) NA_real_ else primary_tight$value,
     primary_tight_evaluation_error = primary_tight$error,
     tight_objectives = values, optimizer_codes = candidate_codes,
+    attempts_completed = candidates_completed,
     tight_parameters = lapply(candidates, `[[`, "par"),
     relative_objective_differences = objective_difference,
     scaled_parameter_differences = parameter_difference,
@@ -1651,7 +1712,7 @@
     min(eigen(S, symmetric = TRUE, only.values = TRUE)$values) < 1e-6, logical(1))]
   variables <- unique(c(design$object, design$facets))
   counts <- setNames(vapply(data[variables], function(x) length(unique(x)), integer(1)), variables)
-  optimizer_completed <- fit$convergence == 0L
+  optimizer_completed <- .gt_d_attempt_completed(fit)
   converged <- optimizer_completed && final$inner_converged && tight_final_mode &&
     isTRUE(stationarity$stationary_within_tolerance) && stability$stable &&
     !computation_failed && !length(at_bound)

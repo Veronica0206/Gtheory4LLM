@@ -66,14 +66,23 @@
     measurements$max_abs_parameter_change <- moved
     measurements$objective_final <- .gt_stage_number(selected$objective)
   }
+  # A discrete tight attempt whose line search ended where it began counts as
+  # complete under the engine's line-search stall rule (R/discrete.R). The
+  # stage names that case and shows the measurements the rule read, beside the
+  # optimizer's own status.
+  stalled <- !is.null(selected) && isTRUE(selected$line_search_stall$recognized)
+  if (stalled) measurements$line_search_stall <- selected$line_search_stall
   if (is.null(reported))
     return(.gt_stage("not_assessed", "No optimizer completion was recorded.", measurements))
   if (!reported)
     return(.gt_stage("failed", "The optimizer did not report completion.", measurements))
-  # Completion means the optimizer said so. A retained attempt that never left
-  # its start is reported as a measurement, not by redefining the word: any
-  # rejection belongs to the stages that actually test the solution.
-  reason <- if (!is.null(moved) && moved == 0)
+  # Otherwise completion means the optimizer said so. A retained attempt that
+  # never left its start is reported as a measurement, not by redefining the
+  # word: any rejection belongs to the stages that actually test the solution.
+  reason <- if (stalled)
+    paste("The optimizer's line search ended where the attempt began, with every evaluation usable",
+          "and no lower objective within its relative-reduction tolerance; the attempt counts as complete.")
+  else if (!is.null(moved) && moved == 0)
     "The optimizer reported completion without moving from its starting values."
   else "The optimizer reported completion."
   .gt_stage("passed", reason, measurements)

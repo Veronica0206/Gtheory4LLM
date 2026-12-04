@@ -338,8 +338,10 @@ gt_diagnostics <- function(fit) {
   } else if (length(d$attempts)) {
     for (attempt in d$attempts) {
       reason <- attempt$error
+      # A tight attempt counted as complete under the line-search stall rule
+      # (R/discrete.R) is neither an error nor a rejection.
       if (!is.null(attempt$optimizer_code) && !is.na(attempt$optimizer_code) &&
-          attempt$optimizer_code != 0L)
+          attempt$optimizer_code != 0L && !isTRUE(attempt$line_search_stall$recognized))
         reason <- c(reason, paste("Optimizer status", attempt$optimizer_code),
                     attempt$optimizer_message)
       reason <- unique(reason[!is.na(reason) & nzchar(reason)])

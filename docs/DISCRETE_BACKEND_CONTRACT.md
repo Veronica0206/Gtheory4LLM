@@ -246,6 +246,27 @@ within 1e-8 of the optimum with no representable decrease, so its line search
 ended abnormally. Under the default `optimizer_scaling = "none"`, tight
 attempts and `nlminb` attempts are not scaled.
 
+A tight attempt starts at a coarse solution, which can already lie within
+rounding of the optimum. L-BFGS-B's line search then has no representable
+decrease to find, and the last bits of the objective decide whether the
+attempt ends with status 0 or with status 52
+(`ABNORMAL_TERMINATION_IN_LNSRCH`) at its start. A status-52 tight attempt
+counts as complete when all of the following hold: the optimizer is L-BFGS-B;
+the result is available and carries no error; the end point is within 1e-8
+relative of the start, the first-step rule's measure; no evaluation made
+during the attempt, objective or gradient probe, was unusable; and no
+objective value the optimizer was given lay below the first by more than
+`validation_reltol * max(|first|, |lowest|, 1)`, L-BFGS-B's own
+relative-reduction criterion. Every tight attempt, boundary-escape reruns
+included, records the decision and its measurements in `line_search_stall`
+and keeps the optimizer's status. The boundary escape, the restart comparison
+(`stability$attempts_completed`) and `optimizer_completed` read this one
+definition of completion; stationarity, restart agreement, the tight final
+mode and bound contact are decided as before. On the released 1.0.0 archive,
+reordering the 48 rows of the smoke test's fixed-zero-covariance fits on macOS
+arm64 ended 50 of 300 binary, 28 of 300 ordinal and 3 of 300 nominal fits this
+way, each within 1.1e-13 of the closed-form -2 log-likelihood.
+
 An explicit `optimizer_scaling = "start"` request uses L-BFGS-B with
 `parscale = pmax(1, abs(attempt_start)) / sqrt(rows)` for every coarse and
 tight attempt. This fixed metric balances relative coordinate sizes and
