@@ -530,7 +530,8 @@
 # Whether that happens is decided by the last bits of the objective, which
 # differ between platforms and math libraries. Such an attempt counts as
 # complete when it ended where it began (the first-step rule's 1e-8 relative
-# measure), every evaluation made during it was usable, and no objective value
+# measure), the optimizer reports abnormal line-search termination after at
+# least one trial, every evaluation made during it was usable, and no objective value
 # the optimizer was given lay below the first by more than the attempt's own
 # relative-reduction tolerance, the criterion under which L-BFGS-B reports
 # convergence after a successful step. The optimizer's status stays in the
@@ -561,14 +562,21 @@
   allowance <- if (measured) reltol * max(abs(first), abs(seen$lowest), 1) else NA_real_
   moved <- if (is.numeric(result$par) && length(result$par) == length(at))
     max(c(0, abs(result$par - at) / pmax(1, abs(at)))) else NA_real_
+  # optim's function count excludes calls used to approximate a gradient.
+  # Require a trial after the initial objective in both records.
+  optimizer_evaluations <- unname(result$attempt$raw_result$counts["function"])
+  has_trial <- isTRUE(optimizer_evaluations > 1L) && isTRUE(seen$evaluations > 1L)
+  stall_messages <- c("ERROR: ABNORMAL_TERMINATION_IN_LNSRCH", "ABNORMAL_TERMINATION_IN_LNSRCH")
   recognized <- identical(optimizer, "L-BFGS-B") && isTRUE(result$result_available) &&
     is.null(result$attempt$error) && identical(result$convergence, 52L) &&
+    isTRUE(trimws(result$attempt$optimizer_message) %in% stall_messages) && has_trial &&
     identical(as.integer(invalid), 0L) && !is.na(moved) && moved <= 1e-8 &&
     measured && reduction <= allowance
   result$attempt$line_search_stall <- list(recognized = recognized,
     largest_trial_reduction = reduction, allowance = allowance,
     relative_parameter_change = moved,
-    objective_evaluations = seen$evaluations, invalid_evaluations = as.integer(invalid))
+    objective_evaluations = seen$evaluations, optimizer_function_evaluations = optimizer_evaluations,
+    invalid_evaluations = as.integer(invalid))
   result
 }
 

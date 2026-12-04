@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 
 
@@ -141,9 +142,9 @@ def assert_additional_issue_jobs(text):
             ".Machine$longdouble.digits == 64L",
             'R CMD INSTALL --no-docs --library="$RUNNER_TEMP/lib" "$ARCHIVE"',
             "for name in package-discrete-backend package-discrete-safety; do",
-            'R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --vanilla -f '
+            'R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --debugger-args=--error-exitcode=97 --vanilla -f '
             '"$RUNNER_TEMP/unpacked/Gtheory4LLM/tests/$name.R"',
-            "grep -q 'ERROR SUMMARY'", 'exit "$status"', "NOT_CRAN: 'false'", "if: always()",
+            'exit "$status"', "NOT_CRAN: 'false'", "if: always()",
             "name: valgrind-evidence-${{ github.sha }}",
         ),
     }
@@ -234,10 +235,10 @@ class WorkflowContractTests(unittest.TestCase):
             original.replace("--no-vignettes --no-stop-on-test-error || status=$?",
                              "--no-vignettes --no-tests || status=$?"),
             original.replace("grep -q -E '^Status: (OK|[0-9]+ NOTEs?)$'", "grep -q '^Status:'"),
-            original.replace("R -d valgrind --vanilla -f", "R --vanilla -f"),
+            original.replace("R -d valgrind --debugger-args=--error-exitcode=97 --vanilla -f", "R --vanilla -f"),
             original.replace("package-discrete-backend package-discrete-safety; do",
                              "package-discrete-safety; do"),
-            original.replace("grep -q 'ERROR SUMMARY'", "true"),
+            original.replace("--error-exitcode=97", "--error-exitcode=0"),
             original.replace('          exit "$status"\n', ""),
             original.replace("    name: Discrete backend and safety tests under valgrind\n",
                              "    name: Discrete backend and safety tests under valgrind\n"
@@ -248,6 +249,34 @@ class WorkflowContractTests(unittest.TestCase):
                 self.assertNotEqual(changed, original)
                 with self.assertRaises(AssertionError):
                     assert_additional_issue_jobs(changed)
+
+    @unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "The Valgrind workflow uses Bash")
+    def test_valgrind_gate_requires_clean_exit_and_zero_in_every_summary(self):
+        text = (WORKFLOWS / "cran-readiness.yml").read_text(encoding="utf-8")
+        step = re.search(r"(?ms)^      - name: Run the two test files under valgrind\n"
+                         r".*?^        run: \|\n(.*?)(?=^      - |\Z)", text)
+        self.assertIsNotNone(step)
+        script = textwrap.dedent(step[1])
+        clean = "==10== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)"
+        dirty = "==20== ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)"
+        cases = [(0, clean, True), (1, clean, False), (97, dirty, False),
+                 (0, "", False), (0, dirty, False), (0, dirty + "\n" + clean, False)]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fake_r = root / "R"
+            # Only the first test file gets the simulated result. A clean
+            # second file must not clear a failure recorded for the first.
+            fake_r.write_text('#!/bin/sh\ncase "$*" in\n'
+                              '  *package-discrete-backend.R) printf "%s\\n" "$SUMMARY"; exit "$STATUS" ;;\n'
+                              '  *) printf "%s\\n" "$CLEAN" ;;\nesac\n')
+            fake_r.chmod(0o755)
+            for status, summary, success in cases:
+                with self.subTest(status=status, summary=summary):
+                    env = {**os.environ, "PATH": directory + os.pathsep + os.environ["PATH"],
+                           "RUNNER_TEMP": directory, "GITHUB_WORKSPACE": directory,
+                           "CLEAN": clean, "SUMMARY": summary, "STATUS": str(status)}
+                    result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
 
     @unittest.skipUnless(os.name != "nt" and shutil.which("bash"), "Unix Bash is needed for the macOS tool setup")
     def test_macos_tidy_setup_selects_modern_tool_and_stops_on_failure(self):

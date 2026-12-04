@@ -327,6 +327,28 @@ for (fit in list(programmatic, inline)) {
   expect(identical(fit$call$outcomes, "y") && identical(fit$covariance_components, no_data$covariance_components),
          "the rest of the recorded call and the estimates are untouched")
 }
+# Model formulas and one-sided design formulas contain only column names,
+# but an evaluated formula also points at the caller's frame. The local copy of
+# the input catches that reference even after serialization and restoration.
+formula_calls <- function(data) {
+  force(data)
+  model_formula <- y ~ item + rater
+  random_formula <- ~ item + rater
+  list(
+    named = do.call(gt_fit, list(data = data, formula = model_formula, control = lean_retain)),
+    second = do.call(gt_fit, list(data, model_formula, control = lean_retain)),
+    first = do.call(gt_fit, list(model_formula, data, control = lean_retain)),
+    design = eval(bquote(gt_fit(data, "y", gt_design("item", "rater", random = .(random_formula)),
+                                control = lean_retain)))
+  )
+}
+for (fit in formula_calls(marked)) {
+  saved <- unserialize(serialize(fit, NULL))
+  expect(!holds_any(saved), "a recorded formula must not retain the caller's observations")
+  refitted <- update(saved, data = marked)
+  expect(identical(gt_components(refitted), gt_components(saved)),
+         "a restored formula call refits with replacement data")
+}
 kept <- do.call(gt_fit, list(data = marked, outcomes = "y", design = design))
 expect(holds_any(kept) && is.data.frame(kept$call$data), "with data retained, the recorded call is left as it was")
 

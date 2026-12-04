@@ -20,8 +20,7 @@
   as.data.frame(values, stringsAsFactors = FALSE, check.names = FALSE)
 }
 
-.gt_report_session <- function(session) {
-  packages <- c("Gtheory4LLM", "OpenMx", "Matrix")
+.gt_report_session <- function(session, packages) {
   versions <- vapply(packages, function(name) {
     record <- session$otherPkgs[[name]]
     if (is.null(record)) record <- session$loadedOnly[[name]]
@@ -220,9 +219,9 @@ gt_report <- function(fit, preflight = NULL, reliability = NULL, dstudy = NULL, 
   covariance_settings <- if (is.character(covariance_types) && length(covariance_types))
     data.frame(source = names(covariance_types), structure = ifelse(covariance_types %in%
       c("unstructured", "diagonal", "pooled"), covariance_types, "not_recorded")) else NULL
-  runtime_packages <- c("Gtheory4LLM", "OpenMx", "Matrix")
+  packages <- c("Gtheory4LLM", "OpenMx", "Matrix", "lme4")
   runtime <- list(R = R.version.string, platform = R.version$platform,
-    packages = data.frame(package = runtime_packages, version = vapply(runtime_packages,
+    packages = data.frame(package = packages, version = vapply(packages,
       function(name) tryCatch(as.character(utils::packageVersion(name)), error = function(e) NA_character_),
       character(1)), row.names = NULL),
     scope = "Environment generating this report; not evidence of the original fitting environment.")
@@ -256,7 +255,7 @@ gt_report <- function(fit, preflight = NULL, reliability = NULL, dstudy = NULL, 
     covariance_settings = covariance_settings,
     diagnostics = diagnostics, source_variances = covariance, uncertainty = uncertainty,
     retention = retention,
-    provenance = list(fitting_session = .gt_report_session(fit$session), report_runtime = runtime),
+    provenance = list(fitting_session = .gt_report_session(fit$session, packages), report_runtime = runtime),
     preflight = .gt_report_preflight(preflight, fit),
     reliability = .gt_report_coefficients(fit, reliability, "reliability", bootstrap),
     dstudy = .gt_report_coefficients(fit, dstudy, "dstudy", bootstrap),

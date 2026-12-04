@@ -58,7 +58,15 @@ run <- function() {
   near(reliability$per_trait$Erho2, gt_reliability(exact)$per_trait$Erho2, 1e-4, "G agrees")
   expect(nrow(gt_dstudy(lme, data.frame(rater = c(2, 6)))$results) == 2L, "D study works")
   expect(inherits(summary(lme)$reliability, "gt_reliability"), "summary carries the reliability")
-  expect(inherits(gt_report(lme), "gt_report"), "a report can be built")
+  report <- gt_report(lme)
+  expect(inherits(report, "gt_report"), "a report can be built")
+  fitted_packages <- report$provenance$fitting_session$packages
+  runtime_packages <- report$provenance$report_runtime$packages
+  expect(identical(fitted_packages$version[fitted_packages$package == "lme4"],
+                   utils::packageDescription("lme4", fields = "Version")) &&
+           identical(runtime_packages$version[runtime_packages$package == "lme4"],
+                     as.character(utils::packageVersion("lme4"))),
+         "the lme4 version is recorded for both the fit and report runtime")
   expect(identical(update(lme, estimator = "ML")$engine, "lme4_gaussian_mixed_model"), "update() keeps the engine")
   dropped <- gt_fit(d, "score", design, control = gt_control(gaussian = list(engine = "lme4"),
                                                                retain = list(data = FALSE)))

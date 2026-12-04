@@ -2,16 +2,15 @@
 
 CRAN asked for the "Additional issues" shown on the 1.0.0 check page to be
 corrected before 2027-01-11. All thirteen regular check flavors of 1.0.0 are
-OK. This version corrects both additional issues. The draft records the source
-change and the local checks of December 4, 2026; the checks of the submission
-archive are added once the candidate workflow has built and checked it.
+OK. Both failures occurred in the package's discrete engine. The tests below
+distinguish the first checked 1.0.1 archive from the subsequent review fixes.
 
 ## The two additional issues and their corrections
 
 - **valgrindExtra** (R-devel r91013, x86-64 Fedora, run of 2026-12-01):
   `tests/package-discrete-backend.R` stopped at an exact comparison of the
   conditional-mode penalty with the literal `1e100`. R's parser accumulates a
-  decimal literal in long double. An emulation of that parser gives
+  decimal literal in long double. The x86-64 candidate job measured
   `0x1.249ad2594c37dp+332` with a 64-bit significand, the constant of a
   natively installed package, and `0x1.249ad2594c37ep+332` with the 53-bit
   significand valgrind provides, the value the test file's literal takes when
@@ -33,12 +32,31 @@ archive are added once the candidate workflow has built and checked it.
   complete when every evaluation in it was usable and none lowered the
   objective beyond the attempt's relative-reduction tolerance; NEWS.md states
   the rule and what it leaves unchanged. With the rule, none of the 900
-  reordered fits is refused. The refusal on arm64 Linux itself has not been
-  inspected beyond CRAN's log, which shows the refusal and not its reason; the
-  candidate workflow's Linux arm64 job prints the attempt records of those
-  fits in the container CRAN's check uses.
+  reordered fits is refused. The Linux arm64 candidate job also reproduced the
+  ordinal status 52 at the solution. The hardened rule requires the specific
+  abnormal line-search message and a trial beyond the initial evaluation.
 
-## Local checks of the 1.0.1 source, macOS arm64, R 4.5.3
+## Hosted checks of the initial 1.0.1 candidate
+
+The [candidate workflow](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47368372768)
+tested the source tree of PR head `0fccccea` at merge-test commit `1dc46748`.
+Its 794,201-byte tarball had SHA-256
+`71d715c6361ebb6a5c2d4277c7c96968fc2dd13f3c8cb7df7867a5faa6bad98b`.
+
+- Linux R-devel, macOS release and Windows release completed
+  `R CMD check --as-cran` on that archive with `Status: OK`.
+- Linux arm64 ran all 54 installed test files using R 4.6.2 and OpenMx 2.23.3.
+  The ordinal tight attempt kept status 52 after 21 usable evaluations, with
+  zero parameter movement and objective reduction. The independent restart
+  returned status 0, and the deviance agreed with its analytical value within
+  1.42e-14. The [arm64 check](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47368372768/job/145172628907)
+  returned `Status: OK`.
+- The [x86-64 Valgrind job](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47368372768/job/145172628943)
+  measured a relative difference of 2.22e-16 between the parsed literal and
+  the installed constant. The targeted backend and safety tests both passed
+  and each reported zero Memcheck errors.
+
+## Local checks of the initial 1.0.1 source, macOS arm64, R 4.5.3
 
 Run on December 4, 2026 on the source of this version, on one core unless
 stated. They are checks of the source, not of a submission archive.
@@ -58,9 +76,13 @@ stated. They are checks of the source, not of a submission archive.
   tests excluded because they ran separately as above, ended with
   `Status: OK`.
 
-Not run locally: the full source gate, a complete `R CMD check` with tests
-and `--as-cran`, Linux arm64 and x86-64 valgrind. The candidate workflow runs them; its results for
-the submission archive are to be recorded here before submission.
+## Follow-up review fixes
+
+The follow-up commit tightens the status-52 rule and makes a positive Memcheck
+count fail the workflow. It also addresses formula-based data retention, outcome
+validation, lme4 report provenance and seeded Box-Muller RNG restoration. The hosted results and archive digest above
+apply to the initial candidate. Record the archive selected for submission
+and its hosted checks in the final submission copy.
 
 # Gtheory4LLM 1.0.0 CRAN resubmission record
 

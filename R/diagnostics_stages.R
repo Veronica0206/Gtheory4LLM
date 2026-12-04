@@ -80,8 +80,9 @@
   # never left its start is reported as a measurement, not by redefining the
   # word: any rejection belongs to the stages that actually test the solution.
   reason <- if (stalled)
-    paste("The optimizer's line search ended where the attempt began, with every evaluation usable",
-          "and no lower objective within its relative-reduction tolerance; the attempt counts as complete.")
+    paste("The optimizer's line search ended where the attempt began. Every evaluation was usable,",
+          "and no trial lowered the objective by more than the relative-reduction tolerance.",
+          "The attempt counts as complete.")
   else if (!is.null(moved) && moved == 0)
     "The optimizer reported completion without moving from its starting values."
   else "The optimizer reported completion."

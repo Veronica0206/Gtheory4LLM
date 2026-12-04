@@ -188,10 +188,11 @@ gt_fit <- function(data, outcomes, design = NULL, family = gt_family("gaussian")
     result$backend_fit <- .gt_strip_observations(result$backend_fit)
     # The recorded call carries whatever the data argument was. Through
     # do.call(), or with the data written inline, that is the whole data frame,
-    # unused columns included. Nothing reads the call back, so the argument is
-    # replaced by a marker that says what happened rather than a copy.
-    if (is.call(result$call) && "data" %in% names(result$call))
+    # unused columns included. update() requires replacement data for this call.
+    if (is.call(result$call) && "data" %in% names(result$call)) {
       result$call$data <- as.name("<dropped>")
+      result$call <- .gt_detach_call_formulas(result$call)
+    }
   }
   if (!retain[["session"]]) result$session <- NULL
   if (!retain[["model"]]) {
@@ -222,6 +223,17 @@ gt_fit <- function(data, outcomes, design = NULL, family = gt_family("gaussian")
   }
   result$retained <- retain
   result
+}
+
+# An evaluated formula embedded by do.call() can carry the whole data frame in
+# its environment. Keep its syntax for update(), including one-sided formulas
+# nested in a recorded gt_design() call. Ordinary symbols stay unevaluated.
+.gt_detach_call_formulas <- function(expr) {
+  if (inherits(expr, "formula")) attributes(expr) <- NULL
+  for (i in seq_along(expr)) {
+    if (is.call(expr[[i]])) expr[[i]] <- .gt_detach_call_formulas(expr[[i]])
+  }
+  expr
 }
 
 .gt_strip_observations <- function(object) {
