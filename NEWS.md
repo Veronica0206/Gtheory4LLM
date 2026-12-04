@@ -57,6 +57,17 @@ and the Gaussian engines are untouched.
   container CRAN's arm64 check uses, and runs the two changed test files under
   valgrind on x86-64.
 
+## Documentation
+
+- A quick-start vignette, `vignette("quick-start")`, runs one complete
+  analysis of the bundled hate-speech panel in five steps.
+- `docs/VALIDATION_SUMMARY.md` summarizes, by model family, what the
+  validation studies and the October 2026 qualification campaign checked and
+  how far each result reaches.
+- The README replaces the research-beta label with a statement of what
+  numerical acceptance does and does not establish, and of the interface kept
+  within the 1.x series.
+
 # Gtheory4LLM 1.0.0
 
 This version retains the formula interface and historical
