@@ -26,6 +26,19 @@ before <- outcome(gt_preflight(matrix_panel, score ~ item + rater))
 after <- outcome(gt_fit(matrix_panel, score ~ item + rater))
 expect(identical(before, after) && grepl("separate named columns", before, fixed = TRUE),
        "preflight and fitting explain how to supply a matrix-valued outcome")
+# One value per row keeps its meaning under a dim attribute. scale() returns a
+# one-column matrix, and such a column fits as the vector it holds.
+vector_panel <- d
+vector_panel$score <- as.vector(scale(d$score))
+vector_fit <- gt_fit(vector_panel, "score", design, control = quiet)
+for (shaped in list(scale(d$score), matrix(vector_panel$score, ncol = 1L), array(vector_panel$score))) {
+  shaped_panel <- d
+  shaped_panel$score <- shaped
+  expect(identical(outcome(gt_preflight(shaped_panel, "score", design)), "accepted") &&
+           identical(gt_components(gt_fit(shaped_panel, "score", design, control = quiet)),
+                     gt_components(vector_fit)),
+         "an outcome column with one value per row and a dim attribute fits as its vector")
+}
 
 # --- Covariance requests -----------------------------------------------------
 covariance_requests <- list(

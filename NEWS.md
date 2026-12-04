@@ -65,6 +65,8 @@ and numerical tolerances are the same as in 1.0.0.
   for refitting with replacement data and drops any enclosed caller data.
 - Fitting and preflight now give the same guidance for matrix-valued response
   columns. Supply each outcome in its own named column for a joint analysis.
+  A column with one value per row, such as the one-column matrix `scale()`
+  returns, is fitted as in 1.0.0.
 - Reports include lme4 in their fitting-session and report-runtime version
   tables. A missing fitting-session version stays unknown.
 - Seeded simulations and Gaussian retries preserve pending Box-Muller draws,
