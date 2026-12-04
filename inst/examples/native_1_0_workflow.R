@@ -109,22 +109,14 @@
 
 .gt_native_smoke <- function() {
   # Separate synthetic fixture; no rows from the native data are sampled.
-  old_kind <- RNGkind()
-  had_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-  if (had_seed) old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-  on.exit({
-    do.call(RNGkind, as.list(old_kind))
-    if (had_seed) assign(".Random.seed", old_seed, envir = .GlobalEnv)
-    else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
-      rm(".Random.seed", envir = .GlobalEnv)
-  })
-  RNGkind("Mersenne-Twister", "Inversion", "Rejection")
-  set.seed(9001L)
+  seeded <- getFromNamespace(".gt_sim_rng", "Gtheory4LLM")
   d <- expand.grid(rater = factor(seq_len(6L)), item = factor(seq_len(18L)))
-  eta <- .3 + rnorm(18L, sd = .9)[d$item] + rnorm(6L, sd = .5)[d$rater]
-  d$label <- rbinom(nrow(d), 1L, plogis(eta))
-  set.seed(4242L)
-  eta <- rnorm(18L, sd = .8)[d$item] + rnorm(6L, sd = .4)[d$rater] + rnorm(nrow(d))
+  d$label <- seeded(9001L, {
+    eta <- .3 + rnorm(18L, sd = .9)[d$item] + rnorm(6L, sd = .5)[d$rater]
+    rbinom(nrow(d), 1L, plogis(eta))
+  })
+  eta <- seeded(4242L,
+    rnorm(18L, sd = .8)[d$item] + rnorm(6L, sd = .4)[d$rater] + rnorm(nrow(d)))
   d$grade <- ordered(c("low", "mid", "high")[1L + (eta > -.7) + (eta > .6)],
     levels = c("low", "mid", "high"))
   list(data = d, formula = cbind(label, grade) ~ item + rater,
