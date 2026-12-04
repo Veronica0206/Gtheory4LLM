@@ -330,11 +330,13 @@ cat("PASS: restart/refinement/diagnostic exceptions preserve inspectable fits an
 stall <- internal(".gt_d_line_search_stall")
 completed <- internal(".gt_d_attempt_completed")
 stall_at <- c(a = -0.43, b = -0.15)
-stall_result <- function(code = 52L, par = stall_at, error = NULL, available = TRUE)
+stall_result <- function(code = 52L, par = stall_at, error = NULL, available = TRUE,
+                         message = "ERROR: ABNORMAL_TERMINATION_IN_LNSRCH", evaluations = 21L)
   list(par = par, value = 52.7, convergence = code, result_available = available,
-       attempt = list(error = error))
-stall_seen <- function(first = 52.7, lowest = 52.7)
-  list(first = first, lowest = lowest, evaluations = 21L)
+       attempt = list(error = error, optimizer_message = message,
+                      raw_result = list(counts = c(`function` = evaluations))))
+stall_seen <- function(first = 52.7, lowest = 52.7, evaluations = 21L)
+  list(first = first, lowest = lowest, evaluations = evaluations)
 stall_case <- function(expected, result = stall_result(), seen = stall_seen(), invalid = 0L,
                        optimizer = "L-BFGS-B") {
   judged <- stall(result, stall_at, seen, invalid, 1e-10, optimizer)
@@ -343,7 +345,9 @@ stall_case <- function(expected, result = stall_result(), seen = stall_seen(), i
             identical(judged$convergence, result$convergence),
             identical(record$recognized, expected && result$convergence == 52L),
             identical(record$invalid_evaluations, as.integer(invalid)),
-            identical(record$objective_evaluations, 21L))
+            identical(record$objective_evaluations, seen$evaluations),
+            identical(record$optimizer_function_evaluations,
+                      unname(result$attempt$raw_result$counts["function"])))
   record
 }
 stopifnot(!completed(stall_result(52L)), completed(stall_result(0L)))
@@ -351,6 +355,12 @@ stall_case(TRUE, stall_result(0L))
 ended_at_start <- stall_case(TRUE)
 stopifnot(ended_at_start$largest_trial_reduction == 0, ended_at_start$relative_parameter_change == 0)
 near(ended_at_start$allowance, 52.7e-10, 1e-12)
+stall_case(TRUE, stall_result(message = "ABNORMAL_TERMINATION_IN_LNSRCH"))
+stall_case(FALSE, stall_result(message = "ERROR: INVALID NBD"))
+stall_case(FALSE, stall_result(message = NULL))
+stall_case(FALSE, stall_result(evaluations = NULL))
+stall_case(FALSE, stall_result(evaluations = 1L)) # only gradient probes beyond the start
+stall_case(FALSE, seen = stall_seen(evaluations = 1L))
 stall_case(TRUE, seen = stall_seen(52.7, 52.7 * (1 - 1e-12)))
 stall_case(FALSE, seen = stall_seen(52.7, 52.7 * (1 - 1e-8)))
 # An optimizer working in scaled coordinates returns its start to within
@@ -407,6 +417,7 @@ stopifnot(stalled$numerically_accepted, stalled$diagnostics$optimizer_completed,
   all(vapply(stall_records(stalled), `[[`, logical(1), "recognized")),
   identical(stalled$covariance_components, interior$covariance_components),
   identical(stalled_stage$status, "passed"), grepl("line search", stalled_stage$reason, fixed = TRUE),
+  grepl("no trial lowered the objective by more than", stalled_stage$reason, fixed = TRUE),
   isTRUE(stalled_stage$measurements$line_search_stall$recognized),
   identical(stalled_stage$measurements$optimizer_code, 52L),
   nrow(gt_diagnostics(stalled)$attempt_failures) == 0L)

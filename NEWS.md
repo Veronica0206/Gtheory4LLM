@@ -11,14 +11,15 @@ version does not assert that a corresponding release has been published.
 
 This maintenance version corrects the two additional issues CRAN reported for
 1.0.0, on Linux arm64 and under valgrind. One rule of the discrete engine
-changes: what counts as a completed optimizer attempt. No tolerance changes,
-and the Gaussian engines are untouched.
+changes, namely what counts as a completed optimizer attempt. The likelihoods
+and numerical tolerances are the same as in 1.0.0.
 
 ## Discrete optimizer completion
 
 - A tight L-BFGS-B attempt whose line search ends where the attempt began
   (status 52, `ABNORMAL_TERMINATION_IN_LNSRCH`) now counts as complete when
-  every evaluation made during the attempt was usable and no objective value
+  the optimizer reports that termination and evaluates a trial beyond the
+  starting point, every evaluation was usable, and no objective value
   the optimizer was given lay below the first by more than the attempt's
   relative-reduction tolerance (1e-10 by default), the
   criterion under which L-BFGS-B reports convergence after a successful step.
@@ -55,7 +56,19 @@ and the Gaussian engines are untouched.
   where a lower objective was on offer, refused.
 - The candidate workflow checks the exact archive on Linux arm64, in the
   container CRAN's arm64 check uses, and runs the two changed test files under
-  valgrind on x86-64.
+  valgrind on x86-64. The job requires a successful debugger exit and zero
+  errors in every Memcheck summary.
+
+## Data retention, validation and reproducibility
+
+- With `retain = list(data = FALSE)`, the recorded call keeps formula syntax
+  for refitting with replacement data and drops any enclosed caller data.
+- Fitting and preflight now give the same guidance for matrix-valued response
+  columns. Supply each outcome in its own named column for a joint analysis.
+- Reports include lme4 in their fitting-session and report-runtime version
+  tables. A missing fitting-session version stays unknown.
+- Seeded simulations and Gaussian retries preserve pending Box-Muller draws,
+  including across nested calls such as pilot studies and bootstrap refits.
 
 ## Documentation
 

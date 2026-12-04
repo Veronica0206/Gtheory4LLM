@@ -676,17 +676,8 @@ fit_openmx_multivariate <- function(
     if (!is.numeric(retry_seed) || length(retry_seed) != 1L ||
         !is.finite(retry_seed) || retry_seed < 0 || retry_seed > .Machine$integer.max ||
         retry_seed != round(retry_seed)) .gt_error("retry_seed must be a nonnegative integer.")
-    old_kind <- RNGkind()
-    old_rng <- if (exists(".Random.seed", .GlobalEnv, inherits = FALSE))
-      get(".Random.seed", .GlobalEnv) else NULL
-    on.exit({
-      do.call(RNGkind, as.list(old_kind))
-      if (is.null(old_rng)) {
-        if (exists(".Random.seed", .GlobalEnv, inherits = FALSE)) rm(".Random.seed", envir = .GlobalEnv)
-      } else assign(".Random.seed", old_rng, .GlobalEnv)
-    }, add = TRUE)
-    RNGkind("Mersenne-Twister", "Inversion", "Rejection")
-    set.seed(as.integer(retry_seed))
+    restore_rng <- .gt_seed_scope(as.integer(retry_seed))
+    on.exit(restore_rng(), add = TRUE)
   }
   for (x in list(threads = threads, max_iterations = max_iterations)) {
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x != round(x))

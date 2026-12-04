@@ -91,6 +91,17 @@ error <- tryCatch(e$gt_native_workflow("smoke", refusal_dir), error = identity)
 check(inherits(error, "error") && grepl("already exists", conditionMessage(error), fixed = TRUE),
       "Previous output is never overwritten.")
 
+base_data <- e$.gt_native_smoke()$data
+old_kind <- RNGkind()
+RNGkind(normal.kind = "Box-Muller")
+set.seed(7541L)
+invisible(rnorm(1))
+expected_next <- rnorm(3)
+set.seed(7541L)
+invisible(rnorm(1))
+check(identical(base_data, e$.gt_native_smoke()$data) && identical(rnorm(3), expected_next),
+      "The synthetic fixture and the caller's pending Box-Muller draw are preserved.")
+do.call(RNGkind, as.list(old_kind))
 set.seed(7541L); before <- .Random.seed
 smoke_dir <- tempfile("native-smoke-")
 smoke <- e$gt_native_workflow("smoke", smoke_dir)

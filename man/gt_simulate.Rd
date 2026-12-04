@@ -20,7 +20,10 @@ gt_simulate(fit, n_items, counts = NULL, seed, components = NULL,
   child describe its local coded levels within each parent combination.}
   \item{seed}{Required integer seed between zero and \code{.Machine$integer.max}.
   The caller's random-number generator kind and state are restored, including
-  when no random seed existed before the call.}
+  when no random seed existed before the call. With a Box-Muller normal
+  generator, the package initializes its seed in a separate \command{Rscript}
+  process so that the caller's pending normal draw is preserved. Only seed
+  settings are passed to that process.}
   \item{components}{Optional complete named list of covariance matrices, one for
   every retained source. Gaussian models include \code{Residual}; categorical
   models have no Gaussian residual component. Each matrix must be symmetric,

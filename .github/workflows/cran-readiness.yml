@@ -573,13 +573,13 @@ jobs:
             echo "== native"
             R --vanilla -s -f .github/additional-issues/literal_parse.R --args "$RUNNER_TEMP/lib"
             echo "== under valgrind"
-            R -d valgrind --vanilla -s -f .github/additional-issues/literal_parse.R --args "$RUNNER_TEMP/lib" 2>&1
+            R -d valgrind --debugger-args=--error-exitcode=97 --vanilla -s -f .github/additional-issues/literal_parse.R --args "$RUNNER_TEMP/lib" 2>&1
           } | tee "$GITHUB_WORKSPACE/valgrind-evidence/literal-parse.txt"
       - name: Run the two test files under valgrind
         # tests/package-discrete-backend.R is the file CRAN's valgrind check of
         # 1.0.0 failed; tests/package-discrete-safety.R holds the tests of the
-        # line-search stall rule. A file passes when R exits with status zero
-        # and its output carries valgrind's own summary.
+        # line-search stall rule. Require a successful command and a zero
+        # error count in every Memcheck summary, including child processes.
         env:
           # r-lib/actions/setup-r exports NOT_CRAN=true; CRAN's run has none.
           NOT_CRAN: 'false'
@@ -590,15 +590,13 @@ jobs:
           status=0
           for name in package-discrete-backend package-discrete-safety; do
             out="$GITHUB_WORKSPACE/valgrind-evidence/tests/$name.Rout"
-            if R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --vanilla -f "$RUNNER_TEMP/unpacked/Gtheory4LLM/tests/$name.R" > "$out" 2>&1; then
+            if R_LIBS="$RUNNER_TEMP/lib" R -d valgrind --debugger-args=--error-exitcode=97 --vanilla -f "$RUNNER_TEMP/unpacked/Gtheory4LLM/tests/$name.R" > "$out" 2>&1 &&
+               awk '/^==[0-9]+== ERROR SUMMARY:/ { seen = 1; if ($4 !~ /^0$/) errors = 1 }
+                    END { exit (!seen || errors) }' "$out"; then
               echo "ok: $name"
             else
               echo "FAILED: $name"
               tail -60 "$out"
-              status=1
-            fi
-            if ! grep -q 'ERROR SUMMARY' "$out"; then
-              echo "$name: no valgrind summary in the output, so the file did not run under valgrind"
               status=1
             fi
             grep -E '^PASS|ERROR SUMMARY' "$out" || true

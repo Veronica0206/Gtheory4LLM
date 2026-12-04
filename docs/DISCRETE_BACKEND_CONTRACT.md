@@ -251,11 +251,13 @@ rounding of the optimum. L-BFGS-B's line search then has no representable
 decrease to find, and the last bits of the objective decide whether the
 attempt ends with status 0 or with status 52
 (`ABNORMAL_TERMINATION_IN_LNSRCH`) at its start. A status-52 tight attempt
-counts as complete when all of the following hold: the optimizer is L-BFGS-B;
-the result is available and carries no error; the end point is within 1e-8
-relative of the start, the first-step rule's measure; no evaluation made
-during the attempt, objective or gradient probe, was unusable; and no
-objective value the optimizer was given lay below the first by more than
+counts as complete only when L-BFGS-B reports that specific termination
+message and returns a usable result. Both the recorded objective calls and
+the optimizer's own function count must show a trial after the initial
+evaluation. The native count excludes evaluations for numerical gradients.
+The end point must be within 1e-8 relative of the start, the first-step rule's
+measure. Every objective and gradient probe must have been usable, and no
+objective value the optimizer was given may lie below the first by more than
 `validation_reltol * max(|first|, |lowest|, 1)`, L-BFGS-B's own
 relative-reduction criterion. Every tight attempt, boundary-escape reruns
 included, records the decision and its measurements in `line_search_stall`

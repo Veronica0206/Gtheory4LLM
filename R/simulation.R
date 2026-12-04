@@ -10,17 +10,8 @@
 
 .gt_sim_rng <- function(seed, expression) {
   seed <- .gt_sim_integer(seed, "seed", 0L)
-  kind <- RNGkind()
-  existed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-  previous <- if (existed) get(".Random.seed", envir = .GlobalEnv, inherits = FALSE) else NULL
-  on.exit({
-    do.call(RNGkind, as.list(kind))
-    if (existed) assign(".Random.seed", previous, envir = .GlobalEnv)
-    else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
-      rm(".Random.seed", envir = .GlobalEnv)
-  }, add = TRUE)
-  RNGkind("Mersenne-Twister", "Inversion", "Rejection")
-  set.seed(seed)
+  restore <- .gt_seed_scope(seed)
+  on.exit(restore(), add = TRUE)
   force(expression)
 }
 

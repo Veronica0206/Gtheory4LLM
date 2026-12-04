@@ -18,6 +18,15 @@ quiet <- gt_control(gaussian = list(check_hessian = FALSE))
 preflight_outcome <- function(...) outcome(gt_preflight(d, "score", design, ...))
 fit_outcome <- function(...) outcome(gt_fit(d, "score", design, ..., control = quiet))
 
+# A matrix inside one named outcome column is distinct from a joint model
+# with two named outcome columns.
+matrix_panel <- d
+matrix_panel$score <- I(cbind(d$score, d$score + 1))
+before <- outcome(gt_preflight(matrix_panel, score ~ item + rater))
+after <- outcome(gt_fit(matrix_panel, score ~ item + rater))
+expect(identical(before, after) && grepl("separate named columns", before, fixed = TRUE),
+       "preflight and fitting explain how to supply a matrix-valued outcome")
+
 # --- Covariance requests -----------------------------------------------------
 covariance_requests <- list(
   valid_scalar = "diagonal",
