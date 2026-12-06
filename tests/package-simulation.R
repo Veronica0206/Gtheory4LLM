@@ -63,6 +63,25 @@ stopifnot(identical(failed, "seeded failure"), identical(.Random.seed, caller_se
           identical(rnorm(3), expected_next))
 do.call(RNGkind, as.list(old_kind))
 
+# Setting the legacy "Rounding" sampler warns. A caller who turns warnings into
+# errors must still get the sampler, the seed and the stream back.
+suppressWarnings(RNGkind(sample.kind = "Rounding"))
+old_warn <- options(warn = 2)
+set.seed(346L)
+caller_seed <- .Random.seed
+caller_kind <- RNGkind()
+expected_next <- sample(10)
+assign(".Random.seed", caller_seed, envir = .GlobalEnv)
+replay <- gt_simulate(fit, 16, c(rater = 3), seed = 3)
+stopifnot(identical(simulation, replay), identical(RNGkind(), caller_kind),
+          identical(.Random.seed, caller_seed), identical(sample(10), expected_next))
+rm(".Random.seed", envir = .GlobalEnv)
+invisible(gt_simulate(fit, 16, c(rater = 3), seed = 3))
+stopifnot(!exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE),
+          identical(RNGkind(), caller_kind))
+options(old_warn)
+do.call(RNGkind, as.list(old_kind))
+
 rm(".Random.seed", envir = .GlobalEnv)
 invisible(gt_simulate(fit, 16, c(rater = 3), seed = 3))
 stopifnot(!exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))

@@ -218,13 +218,18 @@
     kinds <- RNGkind()
     outer_protection <- protecting_spare
     preserve <- outer_protection || identical(kinds[[2L]], "Box-Muller")
+    # The saved seed encodes the generator, normal and sampler kinds, and R
+    # reads them back from it at the next use. RNGkind() warns when it sets the
+    # legacy "Rounding" sampler; a caller who turns warnings into errors would
+    # be left with the package's stream. It is needed only when no seed existed.
     restore <- function() {
       protecting_spare <<- outer_protection
-      if (!preserve || !existed) do.call(RNGkind, as.list(kinds))
       if (existed) {
         assign(".Random.seed", previous, envir = .GlobalEnv)
-      } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-        rm(".Random.seed", envir = .GlobalEnv)
+      } else {
+        suppressWarnings(do.call(RNGkind, as.list(kinds)))
+        if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE))
+          rm(".Random.seed", envir = .GlobalEnv)
       }
     }
     started <- FALSE
