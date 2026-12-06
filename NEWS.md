@@ -63,6 +63,8 @@ and numerical tolerances are the same as in 1.0.0.
 
 - With `retain = list(data = FALSE)`, the recorded call keeps formula syntax
   for refitting with replacement data and drops any enclosed caller data.
+  The call recorded by `gt_preflight()` drops it as well, so a saved report
+  holds no copy of the data frame.
 - Fitting and preflight now give the same guidance for matrix-valued response
   columns. Supply each outcome in its own named column for a joint analysis.
   A column with one value per row, such as the one-column matrix `scale()`
@@ -71,6 +73,9 @@ and numerical tolerances are the same as in 1.0.0.
   tables. A missing fitting-session version stays unknown.
 - Seeded simulations and Gaussian retries preserve pending Box-Muller draws,
   including across nested calls such as pilot studies and bootstrap refits.
+- A seeded call restores the caller's generator from the saved seed. With the
+  legacy `Rounding` sampler it no longer repeats R's warning, which stopped
+  the call and left the package's stream in place when warnings were errors.
 
 ## Documentation
 

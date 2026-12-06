@@ -226,10 +226,13 @@ gt_fit <- function(data, outcomes, design = NULL, family = gt_family("gaussian")
 }
 
 # An evaluated formula embedded by do.call() can carry the whole data frame in
-# its environment. Keep its syntax for update(), including one-sided formulas
-# nested in a recorded gt_design() call. Ordinary symbols stay unevaluated.
+# its environment. Keep the formula for update(), including one-sided formulas
+# nested in a recorded gt_design() call, and point it at the global
+# environment, which a saved object stores by reference. It stays a formula:
+# do.call(quote = TRUE) records quote(<formula>), and a bare call inside
+# quote() would reach update() as a call. Ordinary symbols stay unevaluated.
 .gt_detach_call_formulas <- function(expr) {
-  if (inherits(expr, "formula")) attributes(expr) <- NULL
+  if (inherits(expr, "formula")) environment(expr) <- globalenv()
   for (i in seq_along(expr)) {
     if (is.call(expr[[i]])) expr[[i]] <- .gt_detach_call_formulas(expr[[i]])
   }

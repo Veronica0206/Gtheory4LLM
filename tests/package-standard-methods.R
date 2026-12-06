@@ -338,6 +338,7 @@ formula_calls <- function(data) {
     named = do.call(gt_fit, list(data = data, formula = model_formula, control = lean_retain)),
     second = do.call(gt_fit, list(data, model_formula, control = lean_retain)),
     first = do.call(gt_fit, list(model_formula, data, control = lean_retain)),
+    quoted = do.call(gt_fit, list(data = data, formula = model_formula, control = lean_retain), quote = TRUE),
     design = eval(bquote(gt_fit(data, "y", gt_design("item", "rater", random = .(random_formula)),
                                 control = lean_retain)))
   )
@@ -349,6 +350,25 @@ for (fit in formula_calls(marked)) {
   expect(identical(gt_components(refitted), gt_components(saved)),
          "a restored formula call refits with replacement data")
 }
+# A preflight report records its call and never the data. The unused column
+# travels with the data frame, so its bytes show whether the frame was kept.
+holds_note <- function(object)
+  length(grepRaw(note_bytes, serialize(object, NULL, xdr = TRUE), fixed = TRUE)) > 0
+preflight_calls <- function(data) {
+  force(data)
+  model_formula <- y ~ item + rater
+  random_formula <- ~ item + rater
+  list(
+    named = do.call(gt_preflight, list(data = data, formula = model_formula, max_examples = 0)),
+    second = do.call(gt_preflight, list(data, model_formula, max_examples = 0)),
+    quoted = do.call(gt_preflight, list(data = data, formula = model_formula, max_examples = 0), quote = TRUE),
+    design = eval(bquote(gt_preflight(data, "y", gt_design("item", "rater", random = .(random_formula)),
+                                      max_examples = 0)))
+  )
+}
+for (report in preflight_calls(marked))
+  expect(!holds_note(unserialize(serialize(report, NULL))),
+         "a saved preflight report must not retain the caller's data frame")
 kept <- do.call(gt_fit, list(data = marked, outcomes = "y", design = design))
 expect(holds_any(kept) && is.data.frame(kept$call$data), "with data retained, the recorded call is left as it was")
 

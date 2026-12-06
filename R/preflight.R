@@ -495,9 +495,12 @@ gt_preflight <- function(data, outcomes, design = NULL, family = gt_family("gaus
   # do.call(), or with the data written inline, its data argument is the data
   # frame itself, unused columns included. Only a plain object name is kept;
   # anything else is replaced by the marker a fit uses when its data is dropped.
+  # An evaluated formula in the call points at the frame it was written in,
+  # which can hold the same data frame, so its environment is replaced as well.
   recorded_call <- .gt_recorded_call(match.call(), arguments)
   if ("data" %in% names(recorded_call) && !is.name(recorded_call$data))
     recorded_call$data <- as.name("<dropped>")
+  recorded_call <- .gt_detach_call_formulas(recorded_call)
   report <- structure(list(call = recorded_call, outcomes = outcomes, families = families,
     engine = if (!gaussian) paste0(dc$engine, "_joint_discrete_laplace") else
       if (gaussian_engine == "lme4") "lme4_gaussian_mixed_model" else "exact_balanced_gaussian",
