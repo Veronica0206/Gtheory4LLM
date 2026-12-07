@@ -2,6 +2,11 @@
 # Frozen response panels retain the source regression's observations and tolerances.
 library(Gtheory4LLM)
 expect <- function(ok, message) if (!isTRUE(ok)) stop(message)
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 # Direct installed runners may execute an absolute script path from another
 # directory. Resolve its own archive fixture before considering a check cwd.
 script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
@@ -17,7 +22,8 @@ fixture <- file.path(test_directory, "fixtures", "discrete-information-panels.cs
 if (!file.exists(fixture)) fixture <- file.path("tests", "fixtures", "discrete-information-panels.csv")
 expect(file.exists(fixture), "The installed test archive contains its frozen response fixture")
 panels <- read.csv(fixture, stringsAsFactors = FALSE)
-for (family in c("binary", "ordinal")) {
+if (!full) skip("the ordinal information panel")
+for (family in if (full) c("binary", "ordinal") else "binary") {
   panel_name <- if (family == "binary") "binary_logit_single_source" else "ordinal_logit_crossed"
   data <- panels[panels$panel == panel_name, c("item", "rater", "y")]
   levels <- if (family == "binary") c("0", "1") else paste0("c", 1:3)

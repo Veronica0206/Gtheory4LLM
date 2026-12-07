@@ -84,6 +84,31 @@ validation, lme4 report provenance and seeded Box-Muller RNG restoration. The ho
 apply to the initial candidate. Record the archive selected for submission
 and its hosted checks in the final submission copy.
 
+## Check time on Windows R-devel
+
+A candidate archive built from `9ace0fa`, 805,728 bytes with SHA-256
+`446c3a840d625a10d192f798f08c93a8449854d2d516dc8a137d0e7801e8fd5c`, passed
+[win-builder](https://win-builder.r-project.org/sMFbwIvQ6gDi/)'s Windows
+R-devel r90926 check on 2026-12-07 with `Status: OK`. The check took 844
+seconds, with 24 seconds reported separately for installation, and all 54 test
+files ran in 580 seconds. CRAN allows ten minutes, so that archive is not
+submitted. The same service checked the 1.0.0 resubmission in 580 seconds on
+2026-11-01, with 398 seconds of tests; each phase of the December check ran
+1.2 to 1.7 times slower, and CRAN's own Windows R-devel check of 1.0.0 took
+793 seconds when its results page was read on 2026-12-07.
+
+The tests were then reduced at CRAN size. Without `NOT_CRAN=true`, eleven
+installed test files announce one skip and stop, `tests/package-bootstrap.R`
+runs one five-replicate bootstrap and its repeat, and nine further files skip
+their longer comparisons. The other 33 files are unchanged, among them
+`tests/package-discrete-backend.R` and `tests/package-discrete-safety.R`,
+which hold the checks for the two additional issues. On macOS arm64 with
+R 4.5.3 and one core, the 54 files took 42 seconds at CRAN size after the
+change and 107 seconds before it. With `NOT_CRAN=true` all 54 files passed and
+each file's output was identical to its output before the change. The package
+code is unchanged. Record the Windows R-devel check time of the archive
+selected for submission in the final submission copy.
+
 # Gtheory4LLM 1.0.0 CRAN resubmission record
 
 ## November 1, 2026 — response to the incoming check-time NOTE

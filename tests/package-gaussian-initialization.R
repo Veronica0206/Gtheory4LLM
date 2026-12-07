@@ -3,6 +3,11 @@
 # control is validated, the record is reported, and a one-iteration ordinary
 # budget exercises a real recovery without relaxing acceptance.
 library(Gtheory4LLM)
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 check <- function(x, label) {
   if (!isTRUE(x)) stop(label, call. = FALSE)
   cat("PASS:", label, "\n")
@@ -25,7 +30,8 @@ fit_with <- function(policy, estimator = "REML", max_iterations = 3000L) {
     warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
   fit
 }
-for (estimator in c("ML", "REML")) {
+if (!full) skip("the ML comparison of the two initialization policies")
+for (estimator in if (full) c("ML", "REML") else "REML") {
   auto <- fit_with("automatic", estimator); none <- fit_with("none", estimator)
   check(isTRUE(gt_diagnostics(auto)$numerically_accepted) && auto$optimization_trials == 1L &&
         identical(gt_components(auto), gt_components(none)) && identical(deviance(auto), deviance(none)) &&

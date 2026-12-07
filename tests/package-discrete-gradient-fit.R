@@ -183,8 +183,10 @@ if (full) {
   both("ordinal logit", data_ordinal(), "grade", gt_family("ordinal"), reliability = TRUE, stall_exception = TRUE)
   both("nominal, three categories", data_categorical(), "topic", gt_family("categorical"))
 } else skip("the ordinal and nominal panels on both routes")
-both("binary logit without an alternative start", data_binary(), "label", gt_family("binary"),
-     alternative_starts = 0L)
+if (full) {
+  both("binary logit without an alternative start", data_binary(), "label", gt_family("binary"),
+       alternative_starts = 0L)
+} else skip("the binary panel without an alternative start")
 if (full) {
   both("joint binary and ordinal", data_joint(), c("label", "grade"),
        list(label = gt_family("binary"), grade = gt_family("ordinal")), stall_exception = TRUE,
@@ -193,11 +195,13 @@ if (full) {
 
 # Declared scaling: optim() rescales a supplied gradient itself, so the route
 # returns stored-coordinate gradients and each attempt keeps its own metric.
-scaled <- both("binary logit with optimizer_scaling = 'start'", data_binary(), "label", gt_family("binary"),
-               optimizer_scaling = "start")
-check(all(vapply(scaled$an$diagnostics$attempts, function(a)
-  identical(a$optimizer_control$parscale, pmax(1, abs(a$start)) / sqrt(nrow(data_binary()))), logical(1))),
-  "each analytic attempt keeps the metric of its own start")
+if (full) {
+  scaled <- both("binary logit with optimizer_scaling = 'start'", data_binary(), "label", gt_family("binary"),
+                 optimizer_scaling = "start")
+  check(all(vapply(scaled$an$diagnostics$attempts, function(a)
+    identical(a$optimizer_control$parscale, pmax(1, abs(a$start)) / sqrt(nrow(data_binary()))), logical(1))),
+    "each analytic attempt keeps the metric of its own start")
+} else skip("the declared optimizer scaling on both routes")
 
 # The printed diagnostics name the route.
 printed <- capture.output(print(gt_diagnostics(binary$an)))

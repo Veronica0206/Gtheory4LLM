@@ -14,6 +14,11 @@ if (identical(Sys.getenv("GT_DISCRETE_GRADIENT_TEST_SOURCE"), "true")) {
   library(Gtheory4LLM)
   internal <- function(name) get(name, envir = asNamespace("Gtheory4LLM"), inherits = FALSE)
 }
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 problem_of <- internal(".gt_d_laplace_problem")
 gradient_of <- internal(".gt_d_gradient")
 evaluator_of <- internal(".gt_d_sparse_evaluator")
@@ -161,7 +166,8 @@ wide$grade <- ordered(c("low", "mid", "high")[c(2, 2, 1, 2, 2, 2, 3, 2, 2, 2, 1,
 wide_family <- list(grade = gt_family("ordinal", "logit", levels = c("low", "mid", "high")))
 wide_control <- c(tight, list(covariance_parameterization = "cholesky",
   parameter_bounds = list(upper = stats::setNames(log(600), "grade::threshold_parameter2"))))
-for (gap in c(475.5, 500)) for (variance in c(0.05, 0.5, 2)) {
+if (!full) skip("five of the six wide logistic witness points")
+for (gap in if (full) c(475.5, 500) else 500) for (variance in if (full) c(0.05, 0.5, 2) else 2) {
   problem <- problem_of(wide, "grade", design, wide_family, "unstructured", wide_control)
   at <- problem$start
   at[["grade::threshold_parameter1"]] <- -0.5
@@ -179,7 +185,8 @@ for (gap in c(475.5, 500)) for (variance in c(0.05, 0.5, 2)) {
                    max(abs(result$gradient - reference))))
   }
 }
-cat("PASS: complete gradient at the two wide logistic witnesses, three covariance sizes, three steps\n")
+cat("PASS: complete gradient at", if (full) "the two wide logistic witnesses, three covariance sizes," else
+  "one wide logistic witness, one covariance size,", "three steps\n")
 
 # The derivative is exact at the stationary conditional mode: its error
 # against a tight reference shrinks as the inner tolerance tightens.

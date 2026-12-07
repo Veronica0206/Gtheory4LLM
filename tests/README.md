@@ -173,11 +173,31 @@ evidence gate with controlled runtime records).
   tests run their long comparisons only with `NOT_CRAN=true`, which
   `scripts/run_validation.py` and the no-long-double CI job set; an
   `R CMD check` of the archive without it, as on CRAN and in the R-devel and
-  exact-archive CI jobs, runs every file and announces each skipped comparison
-  with a `SKIP:` line. The switch lives in `package-bootstrap.R`,
-  `package-batch.R`, `package-discrete-gradient-information.R`,
-  `package-discrete-gradient-fit.R`, `package-discrete-boundary-escape.R`,
-  `package-characterization.R` and `package-laplace-check.R`.
+  exact-archive CI jobs, starts every file and announces each skipped
+  comparison with a `SKIP:` line. The switch is used in two ways.
+  - Twelve files keep their primary fits and the checks on them at CRAN size
+    and skip the longer comparisons: `package-bootstrap.R`, `package-batch.R`,
+    `package-characterization.R`, `package-discrete-boundary-escape.R`,
+    `package-discrete-gradient.R`, `package-discrete-gradient-fit.R`,
+    `package-discrete-gradient-information.R`,
+    `package-discrete-information.R`, `package-gaussian-initialization.R`,
+    `package-laplace-check.R`, `package-smoke.R` and
+    `package-sparse-estimated.R`. At CRAN size `package-bootstrap.R` runs one
+    five-replicate bootstrap and its repeat, then stops.
+  - Eleven files run only with `NOT_CRAN=true`; at CRAN size each announces
+    one skip and stops: `package-argument-parity.R`,
+    `package-batch-reliability.R`, `package-formula-interface.R`,
+    `package-fuzz-inputs.R`, `package-planning.R`, `package-properties.R`,
+    `package-reporting.R`, `package-retry-behavior.R`,
+    `package-simulation.R`, `package-staged-diagnostics.R` and
+    `package-standard-methods.R`.
+
+  The other 31 files run in full at either size, among them
+  `package-discrete-backend.R` and `package-discrete-safety.R`, which hold the
+  checks for the two issues CRAN reported for 1.0.0. With `NOT_CRAN=true`
+  every file runs in full; the repository's validation sets it on Linux,
+  macOS and Windows. A check starts one R process per test file, and that
+  start-up is part of the ten minutes whatever the file then skips.
 
 Run one file directly while developing:
 

@@ -1,4 +1,12 @@
 # Independent observation-covariance contractions for fixed-layout projections.
+
+# CRAN's check farm allows a package ten minutes of checking, so this file runs
+# only when NOT_CRAN=true, which the repository's validation gates set
+# (tests/README.md). At CRAN size it announces the skip and stops.
+if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
+  cat("SKIP: every check in this file (runs with NOT_CRAN=true)\n")
+  quit(save = "no", status = 0L)
+}
 if (identical(Sys.getenv("GT_BATCH_TEST_SOURCE"), "true")) {
   source("load_functions.R")
   if (!exists("gt_batch_reliability", mode = "function")) source("R/batch_reliability.R")
