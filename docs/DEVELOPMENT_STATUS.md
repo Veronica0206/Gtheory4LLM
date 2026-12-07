@@ -10,8 +10,12 @@ CRAN carries 1.0.0. Its check page lists two additional issues, on Linux arm64
 and under valgrind, and CRAN asked for a correction before 2027-01-11. The
 1.0.1 source contains that correction: the discrete engine's line-search stall
 rule and one test comparison, described in [NEWS](../NEWS.md) and in the
-[submission draft](../cran-comments.md). No 1.0.1 archive has been prepared,
-tagged or submitted.
+[submission record](../cran-comments.md). The archive selected for submission
+is 807,422 bytes with SHA-256 prefix `1afc5a7661ba`. It was built from
+`ad59f97` and adopted unchanged from the
+[candidate run](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47873691774)
+that checked it, and [its manifest](../artifacts/manifest.json) identifies the
+bundle. No CRAN submission of 1.0.1 is recorded here.
 
 ## 1.0.0 CRAN resubmission record, November 1, 2026
 
