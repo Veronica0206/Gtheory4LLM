@@ -126,9 +126,8 @@ additional checks of 1.0.0 failed: `Linux arm64 in the CRAN check container`
 runs CRAN's arm64 check command in the container that check uses, and
 `Discrete backend and safety tests under valgrind` runs those two installed
 test files under valgrind on x86-64, where no extended precision is kept.
-GitHub enforces them only once an administrator has appended them as
-described under "Applying it"; until then they run on every pull request
-without blocking a merge. If a workflow's job name or matrix changes, update this
+They were appended as described under "Applying it" on 2026-12-07 UTC, and
+the verifier then matched all eleven contexts. If a workflow's job name or matrix changes, update this
 list and the workflow in the same change: a required context that no job
 produces blocks every merge, and a job whose context is not required stops
 being a gate without anyone noticing. The inventory supports literal inline or

@@ -1,9 +1,69 @@
-# Gtheory4LLM 1.0.1 — submission draft, not submitted
+# Gtheory4LLM 1.0.1 submission preparation
+
+The source archive is prepared for maintainer upload. GitHub publication,
+CRAN upload, maintainer confirmation and acceptance are separate statuses.
+This record does not assert that a CRAN submission has occurred.
 
 CRAN asked for the "Additional issues" shown on the 1.0.0 check page to be
 corrected before 2027-01-11. All thirteen regular check flavors of 1.0.0 are
-OK. Both failures occurred in the package's discrete engine. The tests below
-distinguish the first checked 1.0.1 archive from the subsequent review fixes.
+OK. Both failures occurred in the package's discrete engine. The records below
+distinguish the selected archive from the initial 1.0.1 candidate.
+
+## Exact archive
+
+- File: `Gtheory4LLM_1.0.1.tar.gz`
+- Size: 805,728 bytes
+- SHA-256: `446c3a840d625a10d192f798f08c93a8449854d2d516dc8a137d0e7801e8fd5c`
+- Source: `9ace0fa7d54930a18dd7a348a6ea188d17e09b2b`
+- Built with R 4.6.2 and adopted unchanged from the checked candidate in
+  <https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47718883082>.
+
+## Checks of those exact bytes
+
+Every job of that run recorded the size, SHA-256 and source commit above.
+
+- Linux x86-64, R-devel 4.7.0 (2026-12-05 r91033), and macOS arm64 and
+  Windows with R 4.6.2: `R CMD check --as-cran` reported **0 errors,
+  0 warnings and 0 notes**, including the CRAN incoming feasibility check,
+  examples, all 54 installed test files, vignettes, and the PDF and HTML
+  manuals. The Windows check took 485 seconds.
+- Linux R-devel without long double (2026-10-03 r90638): full
+  `R CMD check --no-stop-on-test-error` returned `Status: OK`, including
+  vignettes and the PDF manual, and all 54 files passed in the separate
+  installed-test sweep. Reference BLAS probes passed before and after
+  testing. This check did not use `--as-cran`.
+- Linux arm64 (Ubuntu 26.04, R 4.6.2, OpenMx 2.23.3), in the container of
+  CRAN's arm64 checks: the [arm64 check](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47718883082/job/146302393121)
+  ran all 54 installed test files and returned `Status: OK`. The ordinal
+  smoke fit's tight attempt kept status 52 after 21 usable evaluations, with
+  zero parameter movement and objective reduction. The rule counted it as
+  complete, the fit was accepted, and its -2 log-likelihood agreed with the
+  closed form within 1.42e-14.
+- x86-64 valgrind (Memcheck 3.22.0, R-devel r91033): the
+  [valgrind job](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47718883082/job/146302393040)
+  measured a relative difference of 2.22e-16 between the parsed literal and
+  the installed constant under valgrind, and none natively.
+  `tests/package-discrete-backend.R` and `tests/package-discrete-safety.R`
+  both passed, each with zero Memcheck errors.
+
+The hosted source runs on the same commit are separate:
+[79/79 full numerical stages](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47718883055)
+and [47/47 compatibility stages](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47718883050)
+on each of macOS, Windows and minimum-supported R 4.5.0. The selected archive
+is identified above; other workflow builds are not substituted for it.
+
+Local preparation on macOS arm64 with R 4.5.3 adopted the archive unchanged
+and built the reference manual with its overfull-box gate. The source
+validation scope passed all 78 stages, including 71 R source tests and a build
+and `--as-cran` check of the source with 0 errors, 0 warnings and 0 notes.
+
+## CRAN state and reverse dependencies
+
+The official package and check pages and PACKAGES.gz were read on 2026-12-07
+at 01:14 UTC. CRAN listed 1.0.0, published 2026-11-01, with all thirteen check
+flavors OK and the two additional issues, linux-arm64 and valgrindExtra. The
+index contained 25,949 package records; none listed Gtheory4LLM in Depends,
+Imports, LinkingTo, Suggests or Enhances.
 
 ## The two additional issues and their corrections
 
@@ -80,9 +140,14 @@ stated. They are checks of the source, not of a submission archive.
 
 The follow-up commit tightens the status-52 rule and makes a positive Memcheck
 count fail the workflow. It also addresses formula-based data retention, outcome
-validation, lme4 report provenance and seeded Box-Muller RNG restoration. The hosted results and archive digest above
-apply to the initial candidate. Record the archive selected for submission
-and its hosted checks in the final submission copy.
+validation, lme4 report provenance and seeded Box-Muller RNG restoration. Two
+later commits complete these fixes. The first accepts an outcome column that
+holds one value per row under a `dim` attribute, as 1.0.0 did. The second
+removes caller data from the call a preflight report records, keeps a quoted
+formula call refittable, and restores the caller's generator under the legacy
+`Rounding` sampler. The selected archive contains all three. The hosted results,
+archive digest and local checks of the two preceding sections apply to the
+initial candidate.
 
 # Gtheory4LLM 1.0.0 CRAN resubmission record
 
