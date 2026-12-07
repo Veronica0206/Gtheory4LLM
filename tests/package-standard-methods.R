@@ -3,6 +3,14 @@
 # The point of these methods is that they agree with the fit's own recorded
 # conventions, and that they refuse rather than invent where this
 # implementation has no sampling uncertainty to report. Both halves are checked.
+
+# CRAN's check farm allows a package ten minutes of checking, so this file runs
+# only when NOT_CRAN=true, which the repository's validation gates set
+# (tests/README.md). At CRAN size it announces the skip and stops.
+if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
+  cat("SKIP: every check in this file (runs with NOT_CRAN=true)\n")
+  quit(save = "no", status = 0L)
+}
 library(Gtheory4LLM)
 
 expect <- function(condition, label) if (!isTRUE(condition)) stop("FAILED: ", label)

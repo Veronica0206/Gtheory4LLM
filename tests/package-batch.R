@@ -427,25 +427,29 @@ expect(identical(gt_report(with_calls)$analysis$batch_status, "modelled") &&
          "Call" %in% gt_report(with_calls)$random_sources &&
          "Call" %in% gt_report(with_calls)$source_variances$source,
        "the portable report records the modelled status and the call source")
-# Recorded calls give the same model, whatever order the rows are in.
-recorded_calls <- gt_fit(cm[sample(nrow(cm)), ], "score", call_design(batch = gt_batch(6, id = "call")), control = control)
-expect(identical(gt_diagnostics(recorded_calls)$batch$status, "modelled") &&
-         identical(gt_diagnostics(recorded_calls)$batch$membership, "recorded") &&
-         max(abs(estimate(recorded_calls) - fitted)) < 1e-5 &&
-         abs(recorded_calls$minus2loglik - with_calls$minus2loglik) < 1e-8,
-       "recorded calls and shuffled rows give the fit that inferred batches give")
-# No call effect in the data: the variance goes to its boundary and the other
-# sources return to the independent fit.
-quiet_calls <- cm
-quiet_calls$score <- 1 + sin(item_index) + cm$rater / 3 + cos(item_index * cm$rater) / 2 + sin(seq_len(nrow(cm)) * 1.7) / 2
-none <- gt_fit(quiet_calls, "score", call_design(batch = gt_batch(6)), control = control)
-none_plain <- gt_fit(quiet_calls, "score", call_design(), control = control)
-expect(estimate(none)[["Call"]] < 1e-6 && abs(none$minus2loglik - none_plain$minus2loglik) < 1e-5 &&
-         max(abs(estimate(none)[names(estimate(none_plain))] - estimate(none_plain))) < 1e-4,
-       "data without a call effect give a call variance of zero and the independent estimates")
-boundary_row <- summary(none)$variances[summary(none)$variances$source == "Call", ]
-expect(isTRUE(boundary_row$at_boundary) && any(grepl("Call", gt_diagnostics(none)$boundary_sources, fixed = TRUE)),
-       "a call variance at zero is reported as a boundary source, like any other")
+if (full) {
+  # Recorded calls give the same model, whatever order the rows are in.
+  recorded_calls <- gt_fit(cm[sample(nrow(cm)), ], "score", call_design(batch = gt_batch(6, id = "call")), control = control)
+  expect(identical(gt_diagnostics(recorded_calls)$batch$status, "modelled") &&
+           identical(gt_diagnostics(recorded_calls)$batch$membership, "recorded") &&
+           max(abs(estimate(recorded_calls) - fitted)) < 1e-5 &&
+           abs(recorded_calls$minus2loglik - with_calls$minus2loglik) < 1e-8,
+         "recorded calls and shuffled rows give the fit that inferred batches give")
+} else skip("recorded calls with shuffled rows")
+if (full) {
+  # No call effect in the data: the variance goes to its boundary and the other
+  # sources return to the independent fit.
+  quiet_calls <- cm
+  quiet_calls$score <- 1 + sin(item_index) + cm$rater / 3 + cos(item_index * cm$rater) / 2 + sin(seq_len(nrow(cm)) * 1.7) / 2
+  none <- gt_fit(quiet_calls, "score", call_design(batch = gt_batch(6)), control = control)
+  none_plain <- gt_fit(quiet_calls, "score", call_design(), control = control)
+  expect(estimate(none)[["Call"]] < 1e-6 && abs(none$minus2loglik - none_plain$minus2loglik) < 1e-5 &&
+           max(abs(estimate(none)[names(estimate(none_plain))] - estimate(none_plain))) < 1e-4,
+         "data without a call effect give a call variance of zero and the independent estimates")
+  boundary_row <- summary(none)$variances[summary(none)$variances$source == "Call", ]
+  expect(isTRUE(boundary_row$at_boundary) && any(grepl("Call", gt_diagnostics(none)$boundary_sources, fixed = TRUE)),
+         "a call variance at zero is reported as a boundary source, like any other")
+} else skip("the fit of data without a call effect")
 # What preflight says before the fit.
 planned <- gt_preflight(cm, "score", call_design(batch = gt_batch(6)))
 unplanned <- gt_preflight(cm, "score", call_design(batch = gt_batch(5)))

@@ -2,6 +2,11 @@
 # The frozen 108/120-row source fixtures and numerical tolerances are unchanged.
 library(Gtheory4LLM)
 expect <- function(ok, message) if (!isTRUE(ok)) stop(message)
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 # Estimated nominal variances, including exact zero boundaries. The outcomes
 # are fixed bytes from the existing seed-901 test fixture, not regenerated.
 nominal_data <- expand.grid(item = seq_len(12L), rater = seq_len(3L), rep = seq_len(3L))
@@ -17,18 +22,20 @@ nominal_fit <- function(engine) gt_fit(nominal_data, "y",
   gt_design("item", "rater", random = c("item", "rater"), replicates = 3),
   gt_family("categorical", levels = c("a", "b", "c"), reference = "a"), covariance = "diagonal",
   control = gt_control(discrete = list(engine = engine, optimizer = "nlminb", maxit = 200)))
-dense_estimated <- nominal_fit("dense")
-sparse_estimated <- nominal_fit("sparse")
-expect(gt_diagnostics(dense_estimated)$numerically_accepted && gt_diagnostics(sparse_estimated)$numerically_accepted,
-       "Estimated nominal fits pass all acceptance checks")
-expect(abs(-2 * as.numeric(logLik(dense_estimated)) - -2 * as.numeric(logLik(sparse_estimated))) < 1e-6 &&
-       max(abs(unlist(gt_components(dense_estimated)) -
-                 unlist(gt_components(sparse_estimated)))) < 1e-4,
-       "Nominal variance estimates and objective agree with dense")
-expect(gt_components(sparse_estimated)$item[2, 2] > 0.1 &&
-       length(gt_diagnostics(sparse_estimated)$diagnostics$zero_variance_parameters) > 0,
-       "The estimated fixture exercises positive and exact-zero source variances")
-cat("PASS: estimated sparse nominal variances and boundaries match dense.\n")
+if (full) {
+  dense_estimated <- nominal_fit("dense")
+  sparse_estimated <- nominal_fit("sparse")
+  expect(gt_diagnostics(dense_estimated)$numerically_accepted && gt_diagnostics(sparse_estimated)$numerically_accepted,
+         "Estimated nominal fits pass all acceptance checks")
+  expect(abs(-2 * as.numeric(logLik(dense_estimated)) - -2 * as.numeric(logLik(sparse_estimated))) < 1e-6 &&
+         max(abs(unlist(gt_components(dense_estimated)) -
+                   unlist(gt_components(sparse_estimated)))) < 1e-4,
+         "Nominal variance estimates and objective agree with dense")
+  expect(gt_components(sparse_estimated)$item[2, 2] > 0.1 &&
+         length(gt_diagnostics(sparse_estimated)$diagnostics$zero_variance_parameters) > 0,
+         "The estimated fixture exercises positive and exact-zero source variances")
+  cat("PASS: estimated sparse nominal variances and boundaries match dense.\n")
+} else skip("the estimated nominal fits on the dense and sparse engines")
 
 # Estimated call covariance: fixed responses from a seed-842 synthetic panel.
 call_data <- expand.grid(item = seq_len(24L), rater = seq_len(5L))

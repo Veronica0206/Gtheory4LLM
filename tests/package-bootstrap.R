@@ -43,6 +43,24 @@ seeded(2L)
 d <- expand.grid(rater = factor(1:4), item = factor(sprintf("t%02d", 1:30)))
 d$score <- rnorm(30)[d$item] + rnorm(4, sd = .5)[d$rater] + rnorm(nrow(d), sd = .7)
 fit <- gt_fit(d, "score", gt_design("item", "rater"))
+# At CRAN size the file runs one five-replicate bootstrap of this fit and its
+# repeat from the same seed, then stops; the 60-replicate bootstrap and every
+# comparison built on it run with NOT_CRAN=true.
+if (!full) {
+  skip("the 60-replicate bootstrap and every comparison built on it")
+  seeded(77L)
+  before <- .Random.seed
+  small <- gt_bootstrap(fit, replicates = 5, seed = 11)
+  check(identical(.Random.seed, before), "the caller's random state is untouched")
+  check(inherits(small, "gt_bootstrap") && small$accepted == 5L && small$attempts == 5L &&
+          identical(small$unit, "item") && small$objects == 30L && length(small$components) == 5L &&
+          all(small$records$status == "accepted"),
+        "five replicates are fitted, accepted and recorded")
+  check(identical(gt_bootstrap(fit, replicates = 5, seed = 11)$components, small$components),
+        "the same seed gives the same replicates")
+  cat("PASS: a five-replicate bootstrap and its repeat\n")
+  quit(save = "no", status = 0L)
+}
 seeded(77L)
 before <- .Random.seed
 boot <- gt_bootstrap(fit, replicates = 60, seed = 11, jackknife = TRUE)

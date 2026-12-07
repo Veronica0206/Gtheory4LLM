@@ -58,6 +58,16 @@ and numerical tolerances are the same as in 1.0.0.
   container CRAN's arm64 check uses, and runs the two changed test files under
   valgrind on x86-64. The job requires a successful debugger exit and zero
   errors in every Memcheck summary.
+- The installed tests are smaller at CRAN size. On 2026-12-07 win-builder's
+  Windows R-devel check of a 1.0.1 candidate ended with `Status: OK` after 844
+  seconds, 580 of them in the installed tests, against CRAN's allowance of ten
+  minutes; the same service had checked 1.0.0 in 580 seconds on 2026-11-01.
+  Without `NOT_CRAN=true`, eleven test files now announce one skip and stop,
+  `tests/package-bootstrap.R` runs one five-replicate bootstrap and its
+  repeat, and nine further files skip their longer comparisons. The other 33
+  files, among them the two named above, are unchanged (`tests/README.md`).
+  With `NOT_CRAN=true`, which the repository's validation sets on Linux, macOS
+  and Windows, every file runs as before.
 
 ## Data retention, validation and reproducibility
 

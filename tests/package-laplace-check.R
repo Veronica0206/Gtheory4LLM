@@ -11,6 +11,11 @@ library(Gtheory4LLM)
 expect <- function(condition, label) if (!isTRUE(condition)) stop("FAILED: ", label)
 outcome <- function(expr) tryCatch({ force(expr); "accepted" }, error = conditionMessage)
 
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 b <- expand.grid(item = 1:3, rater = 1:8)
 set.seed(11)
 b$y <- rbinom(nrow(b), 1, plogis(c(-1, 0.2, 1.1)[b$item]))
@@ -49,8 +54,10 @@ expect(identical(importance$proposal, "defensive_normal_mixture") &&
        "the defensive mixture records both sampling components and its finite weight bound")
 expect(abs(importance$refined_minus2loglik - check$refined_minus2loglik) < 4 * importance$mc_se + 1e-6,
        "importance sampling agrees with quadrature within its error")
-expect(identical(gt_laplace_check(fit, method = "importance", draws = 20000, seed = 7)$refined_minus2loglik,
-                 importance$refined_minus2loglik), "a seeded check is reproducible")
+if (full) {
+  expect(identical(gt_laplace_check(fit, method = "importance", draws = 20000, seed = 7)$refined_minus2loglik,
+                   importance$refined_minus2loglik), "a seeded check is reproducible")
+} else skip("the repeat of the seeded importance check")
 
 # This is the original infinite-second-moment counterexample for a Gaussian-only
 # proposal: the posterior precision exceeds 2 in all independent logistic groups.
@@ -60,10 +67,7 @@ H_diagonal <- 1 + sigma^2 * tapply(p_mode * (1 - p_mode), b$item, sum)
 expect(all(H_diagonal > 2), "the binary fixture retains its Gaussian-only infinite-variance tail condition")
 set.seed(271)
 rng_before <- .Random.seed
-# CRAN's check farm allows a package ten minutes of checking: the other budget
-# and seeds run with NOT_CRAN=true, which the repository's validation gates set.
-full <- identical(Sys.getenv("NOT_CRAN"), "true")
-if (!full) cat("SKIP: the 1000-draw budget and two of the three seeds (runs with NOT_CRAN=true)\n")
+if (!full) skip("the 1000-draw budget and two of the three seeds")
 for (budget in if (full) c(1000L, 5000L) else 5000L) for (check_seed in if (full) c(17L, 31L, 47L) else 17L) {
   replicate_check <- gt_laplace_check(fit, method = "importance", draws = budget, seed = check_seed)
   expect(replicate_check$available && is.finite(replicate_check$mc_se) &&
@@ -119,9 +123,11 @@ for (z in list(c(0.4, -0.7), c(8, -6))) for (from_prior in c(FALSE, TRUE)) {
 # --- Refusals and the data argument ------------------------------------------
 d <- expand.grid(item = 1:12, rater = 1:3)
 d$score <- sin(d$item) + d$rater / 5 + cos(d$item * d$rater) / 4
-gaussian <- gt_fit(d, "score", gt_design("item", "rater", random = ~ item + rater),
-  control = gt_control(gaussian = list(check_hessian = FALSE, retry_seed = 42)))
-expect(grepl("exact likelihood", outcome(gt_laplace_check(gaussian)), fixed = TRUE), "a Gaussian fit is refused")
+if (full) {
+  gaussian <- gt_fit(d, "score", gt_design("item", "rater", random = ~ item + rater),
+    control = gt_control(gaussian = list(check_hessian = FALSE, retry_seed = 42)))
+  expect(grepl("exact likelihood", outcome(gt_laplace_check(gaussian)), fixed = TRUE), "a Gaussian fit is refused")
+} else skip("the refusal of a Gaussian fit")
 expect(grepl("needs a seed", outcome(gt_laplace_check(fit, method = "importance")), fixed = TRUE),
        "importance sampling needs a seed")
 expect(grepl("limited to four", outcome(gt_laplace_check(zero, method = "quadrature")), fixed = TRUE),
@@ -132,8 +138,10 @@ dropped <- gt_fit(b, "y", item_only, gt_family("binary", "logit"),
   control = gt_control(discrete = list(maxit = 200L), retain = list(data = FALSE)))
 expect(grepl("without its data", outcome(gt_laplace_check(dropped)), fixed = TRUE),
        "a fit stored without data asks for data =")
-expect(abs(gt_laplace_check(dropped, data = b)$refined_minus2loglik - check$refined_minus2loglik) < 1e-9,
-       "and gives the same reference once data = is supplied")
+if (full) {
+  expect(abs(gt_laplace_check(dropped, data = b)$refined_minus2loglik - check$refined_minus2loglik) < 1e-9,
+         "and gives the same reference once data = is supplied")
+} else skip("the fit stored without data, checked with supplied data")
 for (bad in list(0, 4, 81, 2.5, NA)) expect(inherits(tryCatch(gt_laplace_check(fit, nodes = bad), error = identity), "error"),
                                             "invalid node counts are refused")
 
@@ -161,12 +169,14 @@ labeled_fit <- gt_fit(labeled, "y", item_only, gt_family("binary", "logit", leve
                       control = gt_control(discrete = list(maxit = 200L)))
 expect(is.integer(labeled_fit$data$y) && all(labeled_fit$data$y == b$y),
        "the labeled fit retains its responses as 0/1 integers")
-from_retained <- gt_laplace_check(labeled_fit)
-from_explicit <- gt_laplace_check(labeled_fit, data = labeled)
-expect(isTRUE(from_retained$available) && isTRUE(from_explicit$available) &&
-         abs(from_retained$difference - from_explicit$difference) <= 1e-10 &&
-         abs(from_retained$laplace_minus2loglik - check$laplace_minus2loglik) <= 1e-8,
-       "retained and explicit labeled data give the same comparison, matching the numeric fit")
+if (full) {
+  from_retained <- gt_laplace_check(labeled_fit)
+  from_explicit <- gt_laplace_check(labeled_fit, data = labeled)
+  expect(isTRUE(from_retained$available) && isTRUE(from_explicit$available) &&
+           abs(from_retained$difference - from_explicit$difference) <= 1e-10 &&
+           abs(from_retained$laplace_minus2loglik - check$laplace_minus2loglik) <= 1e-8,
+         "retained and explicit labeled data give the same comparison, matching the numeric fit")
+} else skip("the labeled binary comparison from retained and explicit data")
 expect(grepl("Numeric/logical binary input", outcome(gt_laplace_check(labeled_fit, data = b))),
        "numeric 0/1 supplied as new data for a labeled family is still refused")
 

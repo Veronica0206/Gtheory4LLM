@@ -5,6 +5,14 @@
 # tells a user their design is ready and then fails at the expensive step. The
 # two paths now share one definition of these rules, and this test is what keeps
 # them sharing it.
+
+# CRAN's check farm allows a package ten minutes of checking, so this file runs
+# only when NOT_CRAN=true, which the repository's validation gates set
+# (tests/README.md). At CRAN size it announces the skip and stops.
+if (!identical(Sys.getenv("NOT_CRAN"), "true")) {
+  cat("SKIP: every check in this file (runs with NOT_CRAN=true)\n")
+  quit(save = "no", status = 0L)
+}
 library(Gtheory4LLM)
 
 expect <- function(condition, label) if (!isTRUE(condition)) stop("FAILED: ", label)

@@ -63,12 +63,14 @@ check(isTRUE(reference$numerically_accepted) && identical(reference$diagnostics$
 start <- reference$parameters
 start[["item::chol[grade,grade]"]] <- 0
 
-stuck <- fit_with(gradient = "analytic", start = start)
-primary <- Filter(function(a) startsWith(a$label, "primary"), stuck$diagnostics$attempts)
-check(!isTRUE(stuck$numerically_accepted) &&
-        identical(stuck$diagnostics$acceptance_failures, "restart_or_tolerance_stability_failed") &&
-        all(vapply(primary, function(a) a$parameters[["item::chol[grade,grade]"]] == 0, logical(1))),
-      "without the escape both primary attempts stay on the zero column and the fit is refused")
+if (full) {
+  stuck <- fit_with(gradient = "analytic", start = start)
+  primary <- Filter(function(a) startsWith(a$label, "primary"), stuck$diagnostics$attempts)
+  check(!isTRUE(stuck$numerically_accepted) &&
+          identical(stuck$diagnostics$acceptance_failures, "restart_or_tolerance_stability_failed") &&
+          all(vapply(primary, function(a) a$parameters[["item::chol[grade,grade]"]] == 0, logical(1))),
+        "without the escape both primary attempts stay on the zero column and the fit is refused")
+} else skip("the refused fit without the escape")
 
 escaped <- fit_with(gradient = "analytic", start = start, boundary_escape = "projected")
 labels <- vapply(escaped$diagnostics$attempts, `[[`, character(1), "label")
@@ -105,8 +107,8 @@ cat(sprintf("PASS: stuck fixture (score %.3g, alpha %g, objective change %.4f; -
             abs(escaped$minus2loglik - reference$minus2loglik)))
 
 # --- fits that need no escape are unchanged ------------------------------------------
-if (!full) skip("the finite-difference route of the no-op comparison")
-for (route in if (full) c("analytic", "finite_difference") else "analytic") {
+if (!full) skip("the no-op comparison at a legitimate boundary")
+for (route in if (full) c("analytic", "finite_difference") else character()) {
   plain <- fit_with(gradient = route)
   with_escape <- fit_with(gradient = route, boundary_escape = "projected")
   check(identical(plain$parameters, with_escape$parameters) && identical(plain$minus2loglik, with_escape$minus2loglik) &&
@@ -116,7 +118,7 @@ for (route in if (full) c("analytic", "finite_difference") else "analytic") {
             identical(a$rounds[[1L]]$reason, "every singular source is stationary"), logical(1))),
         paste("a fit at a legitimate boundary is unchanged by the escape on the", route, "route"))
 }
-cat(paste0("PASS: no-op at a legitimate boundary on ", if (full) "both routes" else "the analytic route", "\n"))
+if (full) cat("PASS: no-op at a legitimate boundary on both routes\n")
 
 # --- the partial covariance scores equal the full check's ------------------------------
 problem <- internal(".gt_d_laplace_problem")(d, c("label", "grade"), design, families,

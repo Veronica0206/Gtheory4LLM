@@ -1,5 +1,10 @@
 # Installed-package checks; no source(), repository paths, or raw CSV dependency.
 library(Gtheory4LLM)
+# CRAN's check farm allows a package ten minutes of checking, so the long
+# comparisons below run only when NOT_CRAN=true, which the repository's
+# validation gates set (tests/README.md). Every skipped comparison says so.
+full <- identical(Sys.getenv("NOT_CRAN"), "true")
+skip <- function(what) cat("SKIP:", what, "(runs with NOT_CRAN=true)\n")
 expected_exports <- c("gt_design", "gt_batch", "gt_family", "gt_control", "gt_score", "gt_fit",
                       "gt_components", "gt_component_vcov", "gt_reliability", "gt_dstudy",
                       "gt_dstudy_target", "gt_diagnostics", "gt_example", "gt_preflight",
@@ -35,7 +40,8 @@ stopifnot(is.function(getS3method("print", "gt_fit")),
           is.function(getS3method("as.data.frame", "gt_bootstrap")))
 catalog <- gt_example()
 stopifnot(nrow(catalog) == 8L)
-for (name in catalog$name) {
+if (!full) skip("six of the eight bundled examples")
+for (name in if (full) catalog$name else c(catalog$name[1L], "mental_health_nominal")) {
   native <- gt_example(name)
   stopifnot(inherits(native, "gt_example"), nrow(native$data) == 21600L,
     identical(names(native$data), c(native$object, native$facets, native$outcomes)),
@@ -59,7 +65,7 @@ for (name in catalog$name) {
     if (family == "gaussian") stopifnot(is.numeric(value))
   }
 }
-cat("PASS: installed exports, registered methods, and all real LLM annotation codings.\n")
+cat("PASS: installed exports, registered methods, and", if (full) "all" else "two of the eight", "real LLM annotation codings.\n")
 
 d <- expand.grid(item = 1:12, rater = 1:3)
 d$score <- sin(d$item) + d$rater / 5 + cos(d$item * d$rater) / 4
