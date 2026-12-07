@@ -377,6 +377,139 @@ check(identical(custom_fixed$components, fixed_boot$components) &&
       "equivalent fixed models allow reordered labels and preserve explicit numerical controls in provenance")
 cat("PASS: fixed covariance model preservation and explicit controls\n")
 
+# --- warm starts in the refit's covariance coordinates ------------------------------
+# Refit controls may name other covariance coordinates than the fit used, or
+# leave them at "auto" where the fit named them. The warm start is the fit's
+# estimate written in the coordinates the refit uses, so the refit begins at
+# the covariance the fit ended at. Left in the fit's coordinates, the start is
+# refused before optimization or denotes another covariance.
+# The panel's variances are large enough that no resample below puts one near
+# zero. There the log-Cholesky coordinates have no finite optimum, and where an
+# optimizer stops along that flat direction depends on its start.
+seeded(9003L)
+crossed <- expand.grid(rater = factor(1:8), item = factor(1:24))
+crossed$label <- rbinom(nrow(crossed), 1L, plogis(.3 + rnorm(24, sd = 1.3)[crossed$item] + rnorm(8, sd = 1.1)[crossed$rater]))
+crossed$second <- rbinom(nrow(crossed), 1L, plogis(-.2 + rnorm(24, sd = 1.3)[crossed$item] + rnorm(8, sd = 1.1)[crossed$rater]))
+panel_design <- gt_design("item", "rater", full_cell = FALSE)
+systems <- c("variance", "cholesky", "log_cholesky")
+in_system <- function(system) gt_control(discrete = list(covariance_parameterization = system))
+system_fits <- lapply(setNames(systems, systems), function(system)
+  suppressWarnings(gt_fit(crossed, "label", panel_design, gt_family("binary"), control = in_system(system))))
+check(all(vapply(system_fits, function(f) isTRUE(f$numerically_accepted) && !length(f$diagnostics$boundary_sources),
+                 logical(1))) &&
+        identical(unname(vapply(system_fits, function(f) f$diagnostics$covariance_parameterization, character(1))), systems),
+      "one panel is fitted in each coordinate system, away from the boundary")
+warm <- internal(".gt_bootstrap_start")
+refit_start <- function(origin, control) internal(".gt_bootstrap_refit_control")(origin, control, NULL, TRUE)$discrete$start
+entry <- function(system, source) if (identical(system, "variance")) paste0(source, "::variance[label]") else
+  paste0(source, "::chol[label,label]")
+for (from in systems) for (to in systems) {
+  origin <- system_fits[[from]]
+  written <- refit_start(origin, in_system(to))
+  denoted <- vapply(names(origin$covariance_components), function(source) {
+    x <- written[[entry(to, source)]]
+    switch(to, variance = x, cholesky = x^2, log_cholesky = exp(2 * x))
+  }, numeric(1))
+  estimate <- vapply(origin$covariance_components, function(S) S[1L, 1L], numeric(1))
+  check(setequal(names(written), names(system_fits[[to]]$parameters)) &&
+          identical(written[["label::intercept"]], origin$parameters[["label::intercept"]]) &&
+          max(abs(denoted - estimate)) < 1e-12,
+        paste0("a ", from, " fit's warm start in ", to, " coordinates names them and denotes its estimate"))
+  if (identical(from, to))
+    check(identical(written, warm(origin)), paste0("a warm start that stays in ", from, " coordinates is the fit's own"))
+}
+for (pair in list(c("variance", "cholesky"), c("variance", "log_cholesky"), c("cholesky", "variance"),
+                  c("cholesky", "log_cholesky"), c("log_cholesky", "variance"), c("log_cholesky", "cholesky"))) {
+  warmed <- gt_bootstrap(system_fits[[pair[[1L]]]], replicates = 5, seed = 8, control = in_system(pair[[2L]]))
+  cold_started <- gt_bootstrap(system_fits[[pair[[1L]]]], replicates = 5, seed = 8, control = in_system(pair[[2L]]),
+                       warm_start = FALSE)
+  check(warmed$accepted == 5L && warmed$attempts == 5L && all(warmed$records$status == "accepted") &&
+          cold_started$accepted == 5L && cold_started$attempts == 5L &&
+          !any(nzchar(c(warmed$records$boundary_sources, cold_started$records$boundary_sources))) &&
+          max(abs(unlist(warmed$components) - unlist(cold_started$components))) < 1e-3,
+        paste0("a ", pair[[1L]], " fit is bootstrapped in ", pair[[2L]], " coordinates from warm starts as from cold starts"))
+}
+# Controls that do not name the coordinates leave them at "auto", which is
+# variance coordinates for one outcome.
+for (from in c("cholesky", "log_cholesky")) {
+  budget <- gt_bootstrap(system_fits[[from]], replicates = 5, seed = 8, control = gt_control(discrete = list(maxit = 300L)))
+  check(budget$accepted == 5L && budget$attempts == 5L &&
+          setequal(names(budget$settings$refit_control$discrete$start), names(system_fits$variance$parameters)) &&
+          identical(budget$settings$refit_control$discrete$maxit, 300L),
+        paste0("a ", from, " fit is bootstrapped under controls that leave the coordinates automatic"))
+}
+jackknifed <- gt_bootstrap(system_fits$variance, replicates = 5, seed = 8, control = in_system("cholesky"), jackknife = TRUE)
+check(jackknifed$accepted == 5L && isTRUE(jackknifed$jackknife$complete) &&
+        all(jackknifed$jackknife$records$status == "accepted"),
+      "the leave-one-out refits take the start in the refit's coordinates")
+# A source on its boundary starts from the fit's starting value, in the
+# refit's coordinates; a zero factor diagonal starts at the log-Cholesky bound.
+held <- binary_fit$starting_parameters[["rater::variance[label]"]]
+check(identical(binary_fit$diagnostics$covariance_parameterization, "variance") && held > 0 &&
+        abs(refit_start(binary_fit, in_system("cholesky"))[["rater::chol[label,label]"]] - sqrt(held)) < 1e-14 &&
+        abs(refit_start(binary_fit, in_system("log_cholesky"))[["rater::chol[label,label]"]] - log(held) / 2) < 1e-14,
+      "a boundary source's starting value is written in the refit's coordinates")
+boundary_boot <- gt_bootstrap(binary_fit, replicates = 5, seed = 8, control = in_system("cholesky"))
+check(boundary_boot$accepted == 5L && !any(boundary_boot$records$status == "error"),
+      "a fit with a boundary source is bootstrapped in other coordinates")
+floored <- internal(".gt_bootstrap_start_coordinates")(
+  c("label::intercept" = 0.1, "item::chol[label,label]" = 0.5, "rater::chol[label,label]" = 0),
+  system_fits$cholesky, in_system("log_cholesky"))
+check(identical(floored[["label::intercept"]], 0.1) && identical(floored[["item::chol[label,label]"]], log(0.5)) &&
+        identical(floored[["rater::chol[label,label]"]], -10),
+      "a zero factor diagonal starts at the log-Cholesky lower bound")
+# Joint unstructured models: the factor's diagonal changes scale and its
+# off-diagonal entries are the same in both factor coordinates. Variance
+# coordinates cannot hold such a model, so that request keeps the start and the
+# refit refuses it with its own message.
+joint_binary <- suppressWarnings(gt_fit(crossed, c("label", "second"), panel_design, gt_family("binary")))
+check(isTRUE(joint_binary$numerically_accepted) &&
+        identical(joint_binary$diagnostics$covariance_parameterization, "cholesky"),
+      "the joint binary fit is accepted in Cholesky coordinates")
+joint_start <- warm(joint_binary)
+logged <- refit_start(joint_binary, in_system("log_cholesky"))
+on_diagonal <- grepl("::chol\\[(label,label|second,second)\\]$", names(joint_start))
+off_diagonal <- grepl("::chol\\[second,label\\]$", names(joint_start))
+check(sum(on_diagonal) == 4L && sum(off_diagonal) == 2L && setequal(names(logged), names(joint_start)) &&
+        all(joint_start[on_diagonal] > 0) &&
+        max(abs(logged[names(joint_start)[on_diagonal]] - log(joint_start[on_diagonal]))) < 1e-14 &&
+        identical(logged[names(joint_start)[off_diagonal]], joint_start[off_diagonal]) &&
+        identical(logged[names(joint_start)[!on_diagonal & !off_diagonal]], joint_start[!on_diagonal & !off_diagonal]),
+      "a joint Cholesky start is logged on the factor diagonal only")
+log_control <- joint_binary$control
+log_control$discrete$covariance_parameterization <- "log_cholesky"
+logged_boot <- gt_bootstrap(joint_binary, replicates = 3, seed = 8, control = log_control)
+check(logged_boot$accepted == 3L && !any(logged_boot$records$status == "error"),
+      "a joint fit is bootstrapped in log-Cholesky coordinates from warm starts")
+check(identical(refit_start(joint_binary, in_system("variance")), joint_start),
+      "a coordinate request the model cannot take leaves the start as it is")
+unfit <- gt_bootstrap(joint_binary, replicates = 1, seed = 8, max_attempts = 2, control = in_system("variance"))
+check(unfit$accepted == 0L && all(unfit$records$status == "error") &&
+        all(grepl("variance parameterization requires a univariate or diagonal covariance model",
+                  unfit$records$reason, fixed = TRUE)),
+      "variance coordinates for a joint unstructured model are refused with the fit's own message")
+# A diagonal joint model is fitted in variance coordinates; its factor
+# coordinates hold one diagonal entry per latent dimension.
+diagonal_binary <- suppressWarnings(gt_fit(crossed, c("label", "second"), panel_design, gt_family("binary"),
+                                           covariance = "diagonal"))
+diagonal_start <- warm(diagonal_binary)
+variances <- grep("::variance[", names(diagonal_start), fixed = TRUE, value = TRUE)
+rooted <- refit_start(diagonal_binary, in_system("cholesky"))
+check(isTRUE(diagonal_binary$numerically_accepted) && length(variances) == 4L &&
+        setequal(names(rooted), c(setdiff(names(diagonal_start), variances),
+                                  sub("::variance\\[(.*)\\]$", "::chol[\\1,\\1]", variances))) &&
+        max(abs(rooted[sub("::variance\\[(.*)\\]$", "::chol[\\1,\\1]", variances)] - sqrt(diagonal_start[variances]))) < 1e-14,
+      "a diagonal joint start in Cholesky coordinates is the root of each variance")
+rooted_boot <- gt_bootstrap(diagonal_binary, replicates = 3, seed = 8, control = in_system("cholesky"))
+check(rooted_boot$accepted == 3L && rooted_boot$attempts == 3L,
+      "a diagonal joint fit is bootstrapped in Cholesky coordinates from warm starts")
+# A fixed covariance model has no covariance coordinates to change.
+recoordinated <- fixed_fit$control
+recoordinated$discrete$covariance_parameterization <- "log_cholesky"
+check(identical(refit_start(fixed_fit, recoordinated), warm(fixed_fit)),
+      "a fixed covariance model's start is left as it is")
+cat("PASS: warm starts in the refit's covariance coordinates\n")
+
 # --- instrumentation layouts ------------------------------------------------------
 # The intervals hold the observed facet levels fixed, so every object must share
 # one instrumentation layout. Here rater 5 rated item 1 only: a draw without

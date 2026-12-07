@@ -7,9 +7,10 @@ evaluation studies. Specify which evaluator, prompt, and
 repeated-run sources matter for your study, fit their variation, and compare
 projected reliability across alternative numbers of evaluators and prompts.
 
-Every fit must pass numerical acceptance checks, which establish that the
-optimizer reached a stationary and reproducible solution, before coefficients
-are computed from it. Those checks
+Every fit must pass numerical acceptance checks before coefficients are
+computed from it. The checks establish that the optimizer reached a stationary
+solution and confirm it, depending on the engine, by an independent evaluation
+of the likelihood, by restarts, or by both. They
 do not by themselves establish parameter recovery, interval coverage, Laplace
 approximation quality, or a sufficient number of evaluators.
 [docs/VALIDATION_SUMMARY.md](https://github.com/Veronica0206/Gtheory4LLM/blob/main/docs/VALIDATION_SUMMARY.md)

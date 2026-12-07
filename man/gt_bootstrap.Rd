@@ -20,7 +20,7 @@ gt_bootstrap(fit, replicates = 1000L, seed, max_attempts = 2L * replicates,
 \item{seed}{Required integer seed between zero and \code{.Machine$integer.max}. The caller's random-number state is restored.}
 \item{max_attempts}{The largest number of resamples to try; it cannot be smaller than the number of replicates wanted. Resampling stops when that many refits are accepted or the budget is spent.}
 \item{jackknife}{\code{TRUE} also refits the data with each object left out once, which BCa intervals need for their acceleration. This costs one refit per object.}
-\item{warm_start}{For discrete fits, \code{TRUE} starts each refit's primary attempt at the original estimates. A source on its covariance boundary starts from the original fit's starting values instead, so no refit begins on a zero factor column. The alternative starts and every acceptance check still apply. Gaussian refits always start as the original fit did.}
+\item{warm_start}{For discrete fits, \code{TRUE} starts each refit's primary attempt at the original estimates, written in the covariance coordinates the refit controls select. A source on its covariance boundary starts from the original fit's starting values instead, so no refit begins on a zero factor column. The alternative starts and every acceptance check still apply. Gaussian refits always start as the original fit did.}
 \item{cores}{Processes to use. More than one forks the R session through the parallel package, which cannot fork on Windows. Each attempt draws from its own seed, so the replicates do not depend on this value.}
 \item{data}{The original modelled observations and design identifiers, in their
 fitted row order; needed when the fit was stored without its data. A supplied
