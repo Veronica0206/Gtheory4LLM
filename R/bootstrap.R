@@ -258,9 +258,11 @@ gt_bootstrap <- function(fit, replicates = 1000L, seed, max_attempts = 2L * repl
       control$gaussian$check_hessian <- FALSE
     }
   } else {
-    # The original estimates are the primary start; the alternative starts
-    # and every acceptance check still apply.
-    if (warm_start) control$discrete$start <- .gt_bootstrap_start(fit)
+    # The original estimates are the primary start, written in the covariance
+    # coordinates these controls select; the alternative starts and every
+    # acceptance check still apply.
+    if (warm_start) control$discrete$start <-
+      .gt_bootstrap_start_coordinates(.gt_bootstrap_start(fit), fit, control)
     control$discrete$check_hessian <- FALSE
   }
   control
@@ -310,6 +312,51 @@ gt_bootstrap <- function(fit, replicates = 1000L, seed, max_attempts = 2L * repl
                              logical(length(start)))
   start[held] <- initial[held]
   start
+}
+
+# A warm start in the covariance coordinates the refit controls select. The
+# fit's parameters are in the coordinates it was fitted in, and refit controls
+# may name others, or leave them at "auto" where the fit named them. The three
+# coordinate systems describe one factor per source: direct variances are its
+# squared diagonal, Cholesky coordinates are its entries, and log-Cholesky
+# coordinates are its entries with the diagonal logged. A zero diagonal entry
+# has no logarithm and starts at the log-Cholesky lower bound. Fixed and
+# exchangeable covariance models have one coordinate system and are returned
+# as they are, as is a request the model cannot take, which the refit refuses
+# with its own message.
+.gt_bootstrap_start_coordinates <- function(start, fit, control) {
+  systems <- c("variance", "cholesky", "log_cholesky")
+  from <- fit$diagnostics$covariance_parameterization
+  # Controls that do not name the coordinates leave them at "auto".
+  to <- control$discrete$covariance_parameterization
+  if (is.null(to)) to <- "auto"
+  if (!is.character(from) || length(from) != 1L || !from %in% systems ||
+      !is.character(to) || length(to) != 1L || is.na(to)) return(start)
+  components <- fit$covariance_components
+  dimensions <- rownames(components[[1L]])
+  q <- length(dimensions)
+  diagonal <- q == 1L || identical(fit$covariance, "diagonal")
+  if (identical(to, "auto")) to <- if (diagonal) "variance" else "cholesky"
+  if (identical(to, from) || !to %in% systems || (identical(to, "variance") && !diagonal)) return(start)
+  positions <- if (diagonal) cbind(seq_len(q), seq_len(q)) else
+    which(lower.tri(matrix(0, q, q), diag = TRUE), arr.ind = TRUE)
+  on_diagonal <- rep(positions[, 1L] == positions[, 2L], length(components))
+  labels <- function(system) unlist(lapply(names(components), function(s)
+    if (identical(system, "variance")) paste0(s, "::variance[", dimensions, "]") else
+      paste0(s, "::chol[", dimensions[positions[, 1L]], ",", dimensions[positions[, 2L]], "]")),
+    use.names = FALSE)
+  recorded <- labels(from)
+  if (!all(recorded %in% names(start))) return(start)
+  entries <- unname(start[recorded])
+  entries[on_diagonal] <- switch(from,
+    variance = sqrt(pmax(entries[on_diagonal], 0)),
+    cholesky = pmax(entries[on_diagonal], 0),
+    log_cholesky = exp(entries[on_diagonal]))
+  entries[on_diagonal] <- switch(to,
+    variance = entries[on_diagonal]^2,
+    cholesky = entries[on_diagonal],
+    log_cholesky = pmax(log(entries[on_diagonal]), -10))
+  c(start[!names(start) %in% recorded], setNames(entries, labels(to)))
 }
 
 # Serial or forked evaluation. A worker that dies is an error record, never a

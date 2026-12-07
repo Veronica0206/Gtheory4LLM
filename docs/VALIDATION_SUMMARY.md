@@ -2,10 +2,12 @@
 
 What has been checked for each kind of model, and how far each result
 reaches. Numerical acceptance, which every fit must pass before coefficients
-are computed, establishes that the optimizer reached a stationary and
-reproducible solution. It does not by itself establish parameter recovery,
-interval coverage or Laplace accuracy; the studies below address those
-questions for the designs they cover. The full records, with every attempt,
+are computed, establishes that the optimizer reached a stationary solution
+and confirms it, depending on the engine, by an independent evaluation of the
+likelihood, by restarts, or by both. It does not by itself establish
+parameter recovery, interval coverage or Laplace accuracy; the studies below
+address those questions for the designs they cover. The full records, with
+every attempt,
 are in [validation-studies/](../validation-studies/README.md) and the
 [development status](DEVELOPMENT_STATUS.md#statistical-qualification-record-2026-10-23);
 [limitations](LIMITATIONS.md) lists what the package does not do.

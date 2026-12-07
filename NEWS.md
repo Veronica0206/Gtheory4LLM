@@ -11,8 +11,10 @@ version does not assert that a corresponding release has been published.
 
 This maintenance version corrects the two additional issues CRAN reported for
 1.0.0, on Linux arm64 and under valgrind. One rule of the discrete engine
-changes, namely what counts as a completed optimizer attempt. The likelihoods
-and numerical tolerances are the same as in 1.0.0.
+changes, namely what counts as a completed optimizer attempt. The bootstrap of
+a discrete fit now writes its warm start in the covariance coordinates of the
+refit controls. The likelihoods and numerical tolerances are the same as in
+1.0.0.
 
 ## Discrete optimizer completion
 
@@ -43,6 +45,23 @@ and numerical tolerances are the same as in 1.0.0.
   reason; and the printed fit status does not list one as a rejected attempt.
   The boundary escape runs after a recognized stall as after status 0.
 
+## Bootstrap warm starts
+
+- `gt_bootstrap()` writes a discrete fit's warm start in the covariance
+  coordinates the refit controls select. Version 1.0.0 passed the estimates
+  on in the coordinates of the original fit. When `control` selected other
+  coordinates, or left them automatic for a fit that had named them, the
+  start did not fit the refit. Between variance and factor coordinates it
+  named parameters the refit does not have, so every refit stopped on its
+  start and no replicate was accepted. Between Cholesky and log-Cholesky
+  coordinates it denoted another covariance, and a negative logarithm read
+  as a factor diagonal lies outside the bounds, which stopped every refit
+  as well. The start now denotes the fitted covariance in the refit's
+  coordinates. Variances, factor diagonals and their logarithms are
+  converted; off-diagonal factor entries are the same in both factor
+  coordinates. Controls that keep the fit's coordinates, the default among
+  them, give the start of 1.0.0, and `warm_start = FALSE` is unchanged.
+
 ## Tests and checks
 
 - `tests/package-discrete-backend.R` compares the conditional-mode penalty with
@@ -54,6 +73,9 @@ and numerical tolerances are the same as in 1.0.0.
   alone and runs two fits through an injected optimizer: one stalled at the
   solution, accepted with the estimates of the ordinary fit, and one stalled
   where a lower objective was on offer, refused.
+- `tests/package-bootstrap.R` writes warm starts between the three covariance
+  coordinate systems and, with `NOT_CRAN=true`, bootstraps one panel through
+  each of the six changes of coordinates from warm and from cold starts.
 - The candidate workflow checks the exact archive on Linux arm64, in the
   container CRAN's arm64 check uses, and runs the two changed test files under
   valgrind on x86-64. The job requires a successful debugger exit and zero
@@ -96,7 +118,9 @@ and numerical tolerances are the same as in 1.0.0.
   how far each result reaches.
 - The README replaces the research-beta label with a statement of what
   numerical acceptance does and does not establish, and of the interface kept
-  within the 1.x series.
+  within the 1.x series. The statement names the confirmation each engine
+  applies to a stationary solution: an independent evaluation of the
+  likelihood, restarts, or both.
 
 # Gtheory4LLM 1.0.0
 
