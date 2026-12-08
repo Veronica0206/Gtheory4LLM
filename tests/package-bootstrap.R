@@ -458,6 +458,31 @@ floored <- internal(".gt_bootstrap_start_coordinates")(
 check(identical(floored[["label::intercept"]], 0.1) && identical(floored[["item::chol[label,label]"]], log(0.5)) &&
         identical(floored[["rater::chol[label,label]"]], -10),
       "a zero factor diagonal starts at the log-Cholesky lower bound")
+# The bound is the one the refit controls declare for the coordinate, or else
+# the default. A logarithm inside the declared domain is kept, and a declared
+# upper bound moves no start.
+bounded <- function(lower, upper = NULL) gt_control(discrete = list(covariance_parameterization = "log_cholesky",
+  parameter_bounds = c(list(lower = lower), if (length(upper)) list(upper = upper))))
+shrunk <- c("label::intercept" = 0.1, "item::chol[label,label]" = 0, "rater::chol[label,label]" = exp(-12))
+to_logs <- function(control) internal(".gt_bootstrap_start_coordinates")(shrunk, system_fits$cholesky, control)
+widened <- to_logs(bounded(c("item::chol[label,label]" = -20, "rater::chol[label,label]" = -20)))
+tightened <- to_logs(bounded(c("rater::chol[label,label]" = -20), c("rater::chol[label,label]" = -11)))
+raised <- to_logs(bounded(c("item::chol[label,label]" = -5, "label::intercept" = -30)))
+check(identical(widened[["item::chol[label,label]"]], -20) && abs(widened[["rater::chol[label,label]"]] + 12) < 1e-12 &&
+        abs(tightened[["rater::chol[label,label]"]] + 12) < 1e-12 &&
+        identical(tightened[["item::chol[label,label]"]], -10) &&
+        identical(raised[["item::chol[label,label]"]], -5) && identical(raised[["rater::chol[label,label]"]], -10) &&
+        identical(raised[["label::intercept"]], 0.1),
+      "a log-Cholesky start is held at the bound the refit controls declare for its coordinate")
+# A boundary source whose own start was an explicit zero: under a raised bound
+# the start lies in the refit's domain, and every refit is optimized.
+zero_started <- suppressWarnings(gt_fit(binary, "label", gt_design("item", "rater", full_cell = FALSE),
+  gt_family("binary"), control = gt_control(discrete = list(start = c("rater::variance[label]" = 0)))))
+zero_boot <- gt_bootstrap(zero_started, replicates = 5, seed = 8, control = bounded(c("rater::chol[label,label]" = -5)))
+check(isTRUE(zero_started$numerically_accepted) && identical(zero_started$diagnostics$boundary_sources, "rater") &&
+        identical(zero_boot$settings$refit_control$discrete$start[["rater::chol[label,label]"]], -5) &&
+        !any(zero_boot$records$status == "error"),
+      "a zero start under a raised log-Cholesky bound is optimized, not refused on its start")
 # Joint unstructured models: the factor's diagonal changes scale and its
 # off-diagonal entries are the same in both factor coordinates. Variance
 # coordinates cannot hold such a model, so that request keeps the start and the
@@ -476,6 +501,13 @@ check(sum(on_diagonal) == 4L && sum(off_diagonal) == 2L && setequal(names(logged
         identical(logged[names(joint_start)[off_diagonal]], joint_start[off_diagonal]) &&
         identical(logged[names(joint_start)[!on_diagonal & !off_diagonal]], joint_start[!on_diagonal & !off_diagonal]),
       "a joint Cholesky start is logged on the factor diagonal only")
+joint_floor <- internal(".gt_bootstrap_start_coordinates")(
+  replace(joint_start, c("rater::chol[label,label]", "rater::chol[second,second]"), 0), joint_binary,
+  bounded(c("rater::chol[second,second]" = -4, "rater::chol[second,label]" = -7)))
+check(identical(joint_floor[["rater::chol[second,second]"]], -4) &&
+        identical(joint_floor[["rater::chol[label,label]"]], -10) &&
+        identical(joint_floor[names(joint_start)[off_diagonal]], joint_start[off_diagonal]),
+      "a joint start takes a declared bound on its own diagonal coordinate only")
 log_control <- joint_binary$control
 log_control$discrete$covariance_parameterization <- "log_cholesky"
 logged_boot <- gt_bootstrap(joint_binary, replicates = 3, seed = 8, control = log_control)

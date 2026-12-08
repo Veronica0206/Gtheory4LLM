@@ -320,10 +320,13 @@ gt_bootstrap <- function(fit, replicates = 1000L, seed, max_attempts = 2L * repl
 # coordinate systems describe one factor per source: direct variances are its
 # squared diagonal, Cholesky coordinates are its entries, and log-Cholesky
 # coordinates are its entries with the diagonal logged. A zero diagonal entry
-# has no logarithm and starts at the log-Cholesky lower bound. Fixed and
-# exchangeable covariance models have one coordinate system and are returned
-# as they are, as is a request the model cannot take, which the refit refuses
-# with its own message.
+# has no logarithm, and it starts at the lower bound of its log-Cholesky
+# coordinate, as does an entry whose logarithm lies below that bound: the
+# bound the refit controls declare for the coordinate, or else the default.
+# No other bound moves a start, and the refit refuses one outside its domain.
+# Fixed and exchangeable covariance models have one coordinate system and are
+# returned as they are, as is a request the model cannot take, which the refit
+# refuses with its own message.
 .gt_bootstrap_start_coordinates <- function(start, fit, control) {
   systems <- c("variance", "cholesky", "log_cholesky")
   from <- fit$diagnostics$covariance_parameterization
@@ -352,10 +355,16 @@ gt_bootstrap <- function(fit, replicates = 1000L, seed, max_attempts = 2L * repl
     variance = sqrt(pmax(entries[on_diagonal], 0)),
     cholesky = pmax(entries[on_diagonal], 0),
     log_cholesky = exp(entries[on_diagonal]))
+  floors <- rep(-10, length(recorded))
+  declared <- if (is.list(control$discrete$parameter_bounds)) control$discrete$parameter_bounds$lower
+  if (is.numeric(declared)) {
+    at <- match(labels(to), names(declared))
+    floors[!is.na(at)] <- declared[at[!is.na(at)]]
+  }
   entries[on_diagonal] <- switch(to,
     variance = entries[on_diagonal]^2,
     cholesky = entries[on_diagonal],
-    log_cholesky = pmax(log(entries[on_diagonal]), -10))
+    log_cholesky = pmax(log(entries[on_diagonal]), floors[on_diagonal]))
   c(start[!names(start) %in% recorded], setNames(entries, labels(to)))
 }
 

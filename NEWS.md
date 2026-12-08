@@ -59,7 +59,10 @@ refit controls. The likelihoods and numerical tolerances are the same as in
   as well. The start now denotes the fitted covariance in the refit's
   coordinates. Variances, factor diagonals and their logarithms are
   converted; off-diagonal factor entries are the same in both factor
-  coordinates. Controls that keep the fit's coordinates, the default among
+  coordinates. A factor diagonal of zero, or one whose logarithm lies below
+  the lower bound of its log-Cholesky coordinate, starts at that bound: the
+  one `parameter_bounds` declares in the refit controls, or else the default.
+  Controls that keep the fit's coordinates, the default among
   them, give the start of 1.0.0, and `warm_start = FALSE` is unchanged.
 
 ## Tests and checks
@@ -75,7 +78,9 @@ refit controls. The likelihoods and numerical tolerances are the same as in
   where a lower objective was on offer, refused.
 - `tests/package-bootstrap.R` writes warm starts between the three covariance
   coordinate systems and, with `NOT_CRAN=true`, bootstraps one panel through
-  each of the six changes of coordinates from warm and from cold starts.
+  each of the six changes of coordinates from warm and from cold starts. It
+  also holds log-Cholesky starts at widened, tightened and partly declared
+  bounds.
 - The candidate workflow checks the exact archive on Linux arm64, in the
   container CRAN's arm64 check uses, and runs the two changed test files under
   valgrind on x86-64. The job requires a successful debugger exit and zero
