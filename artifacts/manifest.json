@@ -1,7 +1,7 @@
 {
   "package": "Gtheory4LLM",
   "version": "1.0.1",
-  "release_state": "prepared",
+  "release_state": "published",
   "source_commit": "0fbeb4b5d04b6682a803a598b5556569fa325a27",
   "files": {
     "Gtheory4LLM_1.0.1.tar.gz": {
