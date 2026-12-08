@@ -140,8 +140,8 @@ not be substituted for the final archive's completed evidence.
 The declared branch policy requires eleven contexts, including noLD, the
 exact-archive macOS and Windows checks and, from 1.0.1, the Linux arm64 and
 valgrind checks of the same candidate. Live enforcement of the first nine was
-verified on 2026-10-31; the two added with 1.0.1 are enforced once an
-administrator has appended them. Repeat the verifier before each release. The
+verified on 2026-10-31; the two added with 1.0.1 were appended on 2026-12-07
+UTC, and the verifier then matched all eleven. Repeat the verifier before each release. The
 committed policy alone does not change GitHub protection. Do not cancel duplicate push or tag runs
 on a release head: GitHub can enforce those results alongside the PR runs.
 

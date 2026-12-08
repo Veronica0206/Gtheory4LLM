@@ -1,16 +1,16 @@
 {
   "package": "Gtheory4LLM",
-  "version": "1.0.0",
-  "release_state": "published",
-  "source_commit": "c9276e0ea21a740b88bbbac3bd1442e6b1731050",
+  "version": "1.0.1",
+  "release_state": "prepared",
+  "source_commit": "0fbeb4b5d04b6682a803a598b5556569fa325a27",
   "files": {
-    "Gtheory4LLM_1.0.0.tar.gz": {
-      "bytes": 787881,
-      "sha256": "d1328dac216d664c3c9ce4577ef26f354e88d1d6a4edf3e6a9c75d483929083c"
+    "Gtheory4LLM_1.0.1.tar.gz": {
+      "bytes": 812078,
+      "sha256": "ca8363b61bcd8420d2e2782e00888f1df9e77af612f303fbf5ee05ec79e0726b"
     },
     "Gtheory4LLM-manual.pdf": {
-      "bytes": 433817,
-      "sha256": "7d3e0dd3d9a34e87c4043da92d7bead050ea5b1a4917ab06b1348b151bf11161"
+      "bytes": 434344,
+      "sha256": "9637ade637cb744fb9648804cc93b4b29b66ac0b7e0f10aa96cf91661914932b"
     }
   },
   "archive_provenance": {
@@ -18,7 +18,7 @@
     "build_r_version": "4.6.2",
     "checked_r_version": "4.7.0",
     "expected_data_kind": "public_llm_annotations",
-    "check_report_sha256": "a39c682c0a8cc7f73e3fc1e9956de8fb48282d05ee65344f296cac483c146279",
+    "check_report_sha256": "17832b3bb135f57da637c3a07c2d200bcab8e3f30e6ae660e83e11ff5ebe3da9",
     "r_cmd_check": {
       "errors": 0,
       "warnings": 0,

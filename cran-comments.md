@@ -1,9 +1,70 @@
-# Gtheory4LLM 1.0.1 — submission draft, not submitted
+# Gtheory4LLM 1.0.1 submission preparation
+
+The source archive is prepared for maintainer upload. GitHub publication,
+CRAN upload, maintainer confirmation and acceptance are separate statuses.
+This record does not assert that a CRAN submission has occurred.
 
 CRAN asked for the "Additional issues" shown on the 1.0.0 check page to be
 corrected before 2027-01-11. All thirteen regular check flavors of 1.0.0 are
-OK. Both failures occurred in the package's discrete engine. The tests below
-distinguish the first checked 1.0.1 archive from the subsequent review fixes.
+OK. Both failures occurred in the package's discrete engine. The records below
+distinguish the selected archive from the initial 1.0.1 candidate.
+
+## Exact archive
+
+- File: `Gtheory4LLM_1.0.1.tar.gz`
+- Size: 812,078 bytes
+- SHA-256: `ca8363b61bcd8420d2e2782e00888f1df9e77af612f303fbf5ee05ec79e0726b`
+- Source: `0fbeb4b5d04b6682a803a598b5556569fa325a27`
+- Built with R 4.6.2 and adopted unchanged from the checked candidate in
+  <https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175372>.
+
+## Checks of those exact bytes
+
+Every job of that run recorded the size, SHA-256 and source commit above.
+
+- Linux x86-64, R-devel 4.7.0 (2026-12-05 r91033), and macOS arm64 and
+  Windows with R 4.6.2: `R CMD check --as-cran` reported **0 errors,
+  0 warnings and 0 notes**, including the CRAN incoming feasibility check,
+  examples, the 54 installed test files at CRAN size, vignettes, and the PDF
+  and HTML manuals. The Windows check took 370 seconds.
+- Linux R-devel without long double (2026-10-03 r90638): full
+  `R CMD check --no-stop-on-test-error` returned `Status: OK`, including
+  vignettes and the PDF manual, and all 54 files passed in the separate
+  installed-test sweep, which runs every check with `NOT_CRAN=true`.
+  Reference BLAS probes passed before and after testing. This check did not
+  use `--as-cran`.
+- Linux arm64 (Ubuntu 26.04, R 4.6.2, OpenMx 2.23.3), in the container of
+  CRAN's arm64 checks: the [arm64 check](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175372/job/147097619439)
+  ran the 54 installed test files at CRAN size and returned `Status: OK`.
+  The ordinal smoke fit's tight attempt kept status 52 after 21 usable
+  evaluations, with zero parameter movement and objective reduction. The rule
+  counted it as complete, the fit was accepted, and its -2 log-likelihood
+  agreed with the closed form within 1.42e-14.
+- x86-64 valgrind (Memcheck 3.22.0, R-devel r91033): the
+  [valgrind job](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175372/job/147097619419)
+  measured a relative difference of 2.22e-16 between the parsed literal and
+  the installed constant under valgrind, and none natively.
+  `tests/package-discrete-backend.R` and `tests/package-discrete-safety.R`
+  both passed, each with zero Memcheck errors.
+
+The hosted source runs on the same commit are separate:
+[79/79 full numerical stages](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175304)
+and [47/47 compatibility stages](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175531)
+on each of macOS, Windows and minimum-supported R 4.5.0. The selected archive
+is identified above; other workflow builds are not substituted for it.
+
+Local preparation on macOS arm64 with R 4.5.3 adopted the archive unchanged
+and built the reference manual with its overfull-box gate. The source
+validation scope passed all 78 stages, including 71 R source tests and a build
+and `--as-cran` check of the source with 0 errors, 0 warnings and 0 notes.
+
+## CRAN state and reverse dependencies
+
+The official package and check pages and PACKAGES.gz were read on 2026-12-08
+at 01:05 UTC. CRAN listed 1.0.0, published 2026-11-01, with all thirteen check
+flavors OK and the two additional issues, linux-arm64 and valgrindExtra. The
+index contained 25,954 package records; none listed Gtheory4LLM in Depends,
+Imports, LinkingTo, Suggests or Enhances.
 
 ## The two additional issues and their corrections
 
@@ -80,9 +141,19 @@ stated. They are checks of the source, not of a submission archive.
 
 The follow-up commit tightens the status-52 rule and makes a positive Memcheck
 count fail the workflow. It also addresses formula-based data retention, outcome
-validation, lme4 report provenance and seeded Box-Muller RNG restoration. The hosted results and archive digest above
-apply to the initial candidate. Record the archive selected for submission
-and its hosted checks in the final submission copy.
+validation, lme4 report provenance and seeded Box-Muller RNG restoration. Four
+later commits complete these fixes. The first accepts an outcome column that
+holds one value per row under a `dim` attribute, as 1.0.0 did. The second
+removes caller data from the call a preflight report records, keeps a quoted
+formula call refittable, and restores the caller's generator under the legacy
+`Rounding` sampler. The third writes the warm start of a discrete fit's
+bootstrap in the covariance coordinates its refit controls select; 1.0.0
+passed it on in the fit's own coordinates, which stopped every refit when the
+two coordinate systems name their parameters differently. The fourth holds
+that start, in log-Cholesky coordinates, at the lower bound the refit controls
+declare for the coordinate instead of the default bound. The selected archive
+contains all five. The hosted results, archive digest and local checks of the
+two preceding sections apply to the initial candidate.
 
 ## Check time on Windows R-devel
 
@@ -106,8 +177,13 @@ which hold the checks for the two additional issues. On macOS arm64 with
 R 4.5.3 and one core, the 54 files took 42 seconds at CRAN size after the
 change and 107 seconds before it. With `NOT_CRAN=true` all 54 files passed and
 each file's output was identical to its output before the change. The package
-code is unchanged. Record the Windows R-devel check time of the archive
-selected for submission in the final submission copy.
+code is unchanged.
+
+The archive selected for submission passed
+[win-builder](https://win-builder.r-project.org/3gKUhz20IjZ3/)'s Windows
+R-devel r90926 check on 2026-12-08 with `Status: OK`. The check took 512
+seconds, with 25 seconds reported separately for installation, and the 54
+test files ran in 243 seconds.
 
 # Gtheory4LLM 1.0.0 CRAN resubmission record
 
