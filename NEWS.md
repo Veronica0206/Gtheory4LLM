@@ -1,13 +1,19 @@
-# Gtheory4LLM 1.0.1
+# Gtheory4LLM 1.0.1.9000 (development)
 
 <!-- release-identity:start -->
-Source version: **1.0.1**.
+Source version: **1.0.1.9000**.
 For versioned archives, manuals and publication status, see the
 [repository manifest](https://github.com/Veronica0206/Gtheory4LLM/blob/main/artifacts/manifest.json)
 and [GitHub releases](https://github.com/Veronica0206/Gtheory4LLM/releases).
 These repository records are excluded from the package archive; this source
 version does not assert that a corresponding release has been published.
 <!-- release-identity:end -->
+
+This development line follows the 1.0.1 release, which CRAN published on
+2026-12-08. The published 1.0.1 archive, its numerical engines, acceptance
+rules and every estimate are unchanged.
+
+# Gtheory4LLM 1.0.1
 
 This maintenance version corrects the two additional issues CRAN reported for
 1.0.0, on Linux arm64 and under valgrind. One rule of the discrete engine
