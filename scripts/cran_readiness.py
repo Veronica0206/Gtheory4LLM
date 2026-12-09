@@ -18,7 +18,8 @@ import tarfile
 import time
 
 sys.dont_write_bytecode = True
-from check_package import check_status, macos_toolchain_environment, maintenance_reason, sanitize
+from check_package import (check_status, early_update_reason, macos_toolchain_environment,
+                           maintenance_reason, sanitize)
 from check_public_contents import PublicAudit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,10 +70,17 @@ def main() -> int:
     parser.add_argument("--require-devel", action="store_true", help="Fail if the checker is not R-devel or a prerelease.")
     parser.add_argument("--cran-requested-maintenance", metavar="REASON", type=maintenance_reason,
                         help="Record a CRAN maintenance request and allow only its release timing NOTE in check mode.")
+    parser.add_argument("--maintainer-early-update", metavar="REASON", type=early_update_reason,
+                        help="Record the maintainer's reason for a release within seven days of the last CRAN "
+                             "publication and allow only its timing NOTE in check mode.")
     parser.add_argument("--expected-data-kind", choices=("synthetic", "public_llm_annotations"), default="public_llm_annotations")
     args = parser.parse_args()
     if args.cran_requested_maintenance is not None and args.mode != "check":
         parser.error("--cran-requested-maintenance applies only to check mode.")
+    if args.maintainer_early_update is not None and args.mode != "check":
+        parser.error("--maintainer-early-update applies only to check mode.")
+    if args.cran_requested_maintenance is not None and args.maintainer_early_update is not None:
+        parser.error("Give one timing reason: --cran-requested-maintenance or --maintainer-early-update.")
     work = args.output_dir.resolve()
     if work == ROOT or ROOT in work.parents:
         parser.error("Output must be outside the source checkout.")
@@ -82,6 +90,8 @@ def main() -> int:
     report = {"mode": args.mode, "success": False, "steps": [], "submission_performed": False}
     if args.cran_requested_maintenance is not None:
         report["cran_requested_maintenance"] = args.cran_requested_maintenance
+    if args.maintainer_early_update is not None:
+        report["maintainer_early_update"] = args.maintainer_early_update
     environment = os.environ.copy()
     environment.update({"R_PROFILE_USER": os.devnull, "R_ENVIRON_USER": os.devnull,
                         "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
@@ -175,7 +185,8 @@ def main() -> int:
             # is excused only for a version that really is a development one.
             report["r_cmd_check"] = check_status(log, as_cran=True,
                                                  version=manifest.get("version"),
-                                                 cran_requested_maintenance=args.cran_requested_maintenance)
+                                                 cran_requested_maintenance=args.cran_requested_maintenance,
+                                                 maintainer_early_update=args.maintainer_early_update)
             if not manual_checked(log):
                 raise ValueError("R CMD check did not confirm successful PDF manual generation.")
             if digest(archive) != manifest["sha256"] or digest(incoming) != manifest["sha256"]:

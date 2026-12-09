@@ -126,6 +126,15 @@ and release provenance; all other substantive findings still fail. The flag is
 not passed for future or development versions. A NOTE disposition does not
 establish CRAN acceptance.
 
+For 1.0.2 only, the incoming checks record a maintainer's early update: the
+version lays out the `Description` field for the reference manual and is
+submitted within seven days of the 1.0.1 publication. The option
+`--maintainer-early-update REASON` permits the same single timing-only incoming
+NOTE under the same conditions and records it under its own policy name, so a
+maintainer's decision is never recorded as a CRAN request. The two options
+cannot be combined. `scripts/prepare_release.py` takes the same option for its
+source validation while that NOTE is reported.
+
 Before submission, download the checked candidate and the noLD evidence from
 the same completed workflow run. Compare their candidate hashes and source
 commits, inspect all outputs, and preserve the evidence outside expiring CI

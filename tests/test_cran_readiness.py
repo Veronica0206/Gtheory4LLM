@@ -77,7 +77,7 @@ class CRANReadinessTests(unittest.TestCase):
                     "* checking Rd files ... OK\n* DONE\nStatus: OK\n"):
             self.assertFalse(CHECK.manual_checked(log))
 
-    def run_candidate_check(self, log, reason=None, rscript=None):
+    def run_candidate_check(self, log, reason=None, rscript=None, flag="--cran-requested-maintenance"):
         self.manifest["expected_data_kind"] = "public_llm_annotations"
         self.save_manifest()
         output = self.root / f"checked-{len(list(self.root.glob('checked-*')))}"
@@ -105,7 +105,7 @@ class CRANReadinessTests(unittest.TestCase):
 
         argv = ["cran_readiness.py", "check", "--require-devel", "--candidate-dir", str(self.root), "--output-dir", str(output)]
         if reason is not None:
-            argv += ["--cran-requested-maintenance", reason]
+            argv += [flag, reason]
         if rscript is not None:
             argv += ["--rscript", rscript]
         with patch.object(CHECK, "ROOT", self.root / "source"), patch.object(CHECK, "clean_commit", return_value=self.commit), \
@@ -144,6 +144,26 @@ class CRANReadinessTests(unittest.TestCase):
         self.assertEqual(report["cran_requested_maintenance"], reason)
         self.assertEqual(report["r_cmd_check"]["notes"], 1)
         self.assertEqual(report["r_cmd_check"]["note_exceptions"][0]["reason"], reason)
+
+    def test_candidate_timing_note_passes_with_recorded_early_maintainer_update(self):
+        reason = "Reference manual layout, submitted within seven days of the last publication"
+        log = ("* checking CRAN incoming feasibility ... NOTE\n"
+               "Maintainer: 'Example <a@example.invalid>'\nDays since last update: 1\n"
+               "* checking PDF version of manual ... OK\n* DONE\nStatus: 1 NOTE\n")
+        status, report = self.run_candidate_check(log, reason, flag="--maintainer-early-update")
+        self.assertEqual(status, 0)
+        self.assertTrue(report["success"])
+        self.assertTrue(report["exact_archive_checked"])
+        self.assertEqual(report["maintainer_early_update"], reason)
+        self.assertNotIn("cran_requested_maintenance", report)
+        self.assertEqual(report["r_cmd_check"]["notes"], 1)
+        self.assertEqual(report["r_cmd_check"]["note_exceptions"][0]["policy"], "maintainer_early_update")
+        self.assertEqual(report["r_cmd_check"]["note_exceptions"][0]["reason"], reason)
+        # The reason excuses the timing line alone.
+        status, report = self.run_candidate_check(log.replace("Days since last update: 1\n",
+            "Days since last update: 1\nInvalid URL\n"), reason, flag="--maintainer-early-update")
+        self.assertEqual(status, 1)
+        self.assertFalse(report["success"])
 
     def competing_interpreter_on_path(self):
         """A harmless Rscript first on PATH that must never be the audit's interpreter."""

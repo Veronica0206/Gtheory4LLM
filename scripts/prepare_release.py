@@ -164,6 +164,8 @@ def adopt_checked_candidate(directory: Path, package: str, version: str, commit:
                   "r_cmd_check": check}
     if "cran_requested_maintenance" in report:
         provenance["cran_requested_maintenance"] = report["cran_requested_maintenance"]
+    if "maintainer_early_update" in report:
+        provenance["maintainer_early_update"] = report["maintainer_early_update"]
     print(f"\n=== Adopt the checked candidate archive unchanged ===\n  {archive}\n"
           f"  sha256 {candidate.get('sha256')} ({candidate.get('bytes')} bytes)", flush=True)
     return adopted, provenance
@@ -279,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cran-requested-maintenance", metavar="REASON",
                         type=PACKAGE_CHECKS.maintenance_reason,
                         help="Record a CRAN maintenance request for source validation's timing-only NOTE; cannot be combined with --skip-validation.")
+    parser.add_argument("--maintainer-early-update", metavar="REASON",
+                        type=PACKAGE_CHECKS.early_update_reason,
+                        help="Record the maintainer's reason for a release within seven days of the last CRAN publication, "
+                             "for source validation's timing-only NOTE; cannot be combined with --skip-validation.")
     parser.add_argument("--allow-dirty", action="store_true",
                         help="Rehearse on an uncommitted tree. The result must not be published.")
     parser.add_argument("--state", choices=RELEASE_STATES, default="prepared",
@@ -304,6 +310,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--supersedes-reason must say why the published bundle is superseded.")
     if options.cran_requested_maintenance is not None and options.skip_validation:
         parser.error("--cran-requested-maintenance requires source validation; remove --skip-validation.")
+    if options.maintainer_early_update is not None and options.skip_validation:
+        parser.error("--maintainer-early-update requires source validation; remove --skip-validation.")
+    if options.maintainer_early_update is not None and options.cran_requested_maintenance is not None:
+        parser.error("Give one timing reason: --cran-requested-maintenance or --maintainer-early-update.")
 
     package = description_field("Package")
     version = description_field("Version")
@@ -343,6 +353,9 @@ def main(argv: list[str] | None = None) -> int:
             # candidate's original check disposition, which remains unchanged.
             manifest["preparation_validation"] = {"scope": "source", "as_cran": True,
                 "cran_requested_maintenance": options.cran_requested_maintenance}
+        if options.maintainer_early_update is not None:
+            manifest["preparation_validation"] = {"scope": "source", "as_cran": True,
+                "maintainer_early_update": options.maintainer_early_update}
         manifest_path = staging / "manifest.json"
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         write_artifact_readme(package, version, options.state, staging, release_tag, supersedes)
@@ -355,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
                                   "--release-manifest", str(manifest_path)]
             if options.cran_requested_maintenance is not None:
                 validation_command.extend(["--cran-requested-maintenance", options.cran_requested_maintenance])
+            if options.maintainer_early_update is not None:
+                validation_command.extend(["--maintainer-early-update", options.maintainer_early_update])
             run("Validate public sources", validation_command)
         run("Audit public content",
             [sys.executable, str(ROOT / "scripts/check_public_contents.py"), "--rscript", options.rscript,
@@ -385,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     if options.cran_requested_maintenance is not None:
         report["cran_requested_maintenance"] = options.cran_requested_maintenance
+    if options.maintainer_early_update is not None:
+        report["maintainer_early_update"] = options.maintainer_early_update
     if supersedes is not None:
         report["supersedes"] = supersedes
     print("\n" + json.dumps(report, indent=2))

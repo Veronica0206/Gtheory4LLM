@@ -123,6 +123,9 @@ jobs:
           if grep -qxE 'Version: 0\.4\.[01]' DESCRIPTION; then
             args+=(--cran-requested-maintenance "CRAN requested correction of the 0.2.0 noLD ERROR before 2026-10-26")
           fi
+          if grep -qxF 'Version: 1.0.2' DESCRIPTION; then
+            args+=(--maintainer-early-update "Reference manual layout of the Description field, submitted within seven days of the 1.0.1 publication")
+          fi
           python3 scripts/run_validation.py "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/full-validation.log"
       - name: Preserve validation summary and detailed package logs
         if: always()

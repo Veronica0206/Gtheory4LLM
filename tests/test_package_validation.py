@@ -96,6 +96,65 @@ class PackageValidationTests(unittest.TestCase):
         self.assertEqual(report["notes"], 0)
         self.assertEqual(report["note_exceptions"], [])
 
+    EARLY_UPDATE_REASON = "Reference manual layout, submitted within seven days of the last publication"
+
+    def test_early_maintainer_update_passes_under_its_own_policy_name(self):
+        with self.assertRaisesRegex(RuntimeError, "substantive NOTE"):
+            CHECK.check_status(self.maintenance_log(), as_cran=True, version="1.0.2")
+        for days in ("0", "1", "6"):
+            with self.subTest(days=days):
+                report = CHECK.check_status(self.maintenance_log(days), as_cran=True, version="1.0.2",
+                    maintainer_early_update=self.EARLY_UPDATE_REASON)
+                self.assertEqual((report["errors"], report["warnings"], report["notes"]), (0, 0, 1))
+                self.assertEqual(report["note_exceptions"], [{"policy": "maintainer_early_update",
+                    "reason": self.EARLY_UPDATE_REASON, "check": "CRAN incoming feasibility",
+                    "message": f"Days since last update: {days}", "days_since_last_update": int(days)}])
+                self.assertIn(f"Days since last update: {days}", report["allowed_notes"][0])
+                # A maintainer's decision is never written down as a CRAN request.
+                self.assertNotIn("requested CRAN maintenance", report["allowed_notes"][0])
+
+    def test_early_maintainer_update_keeps_every_limit_of_the_timing_allowance(self):
+        log = self.maintenance_log()
+        for version, as_cran in ((None, True), ("1.0.2.9000", True), ("1.0.2", False), ("NA", True)):
+            with self.subTest(version=version, as_cran=as_cran), self.assertRaisesRegex(RuntimeError, "non-development release"):
+                CHECK.check_status(log, as_cran=as_cran, version=version,
+                    maintainer_early_update=self.EARLY_UPDATE_REASON)
+        for reason in ("", "  ", "reason\nsecond line", 1, True):
+            with self.subTest(reason=reason), self.assertRaises(CHECK.argparse.ArgumentTypeError):
+                CHECK.check_status(log, as_cran=True, version="1.0.2", maintainer_early_update=reason)
+        with self.assertRaisesRegex(RuntimeError, "not both"):
+            CHECK.check_status(log, as_cran=True, version="1.0.2",
+                cran_requested_maintenance=self.MAINTENANCE_REASON,
+                maintainer_early_update=self.EARLY_UPDATE_REASON)
+        broken_logs = [log.replace("* checking tests", line + "\n* checking tests")
+                       for line in ("Days since last update: 2", "New submission", "Invalid URL",
+                                    "Insufficient package version (submitted: 1.0.2, existing: 1.0.2)")]
+        broken_logs.append(log.replace("Maintainer: 'Example <a@example.invalid>'\n", ""))
+        for broken in broken_logs:
+            with self.subTest(log=broken), self.assertRaisesRegex(RuntimeError, "substantive NOTE"):
+                CHECK.check_status(broken, as_cran=True, version="1.0.2",
+                    maintainer_early_update=self.EARLY_UPDATE_REASON)
+        for broken in (log.replace("* checking tests ... OK", "* checking tests ... WARNING"),
+                       log.replace("* checking tests ... OK", "* checking tests ... ERROR"),
+                       log.replace("Status: 1 NOTE", "Status: OK"), log.replace("* DONE", "")):
+            with self.subTest(log=broken), self.assertRaises(RuntimeError):
+                CHECK.check_status(broken, as_cran=True, version="1.0.2",
+                    maintainer_early_update=self.EARLY_UPDATE_REASON)
+        clean = CHECK.check_status("* checking tests ... OK\n* DONE\nStatus: OK\n", as_cran=True,
+            version="1.0.2", maintainer_early_update=self.EARLY_UPDATE_REASON)
+        self.assertEqual((clean["notes"], clean["note_exceptions"]), (0, []))
+
+    def test_early_update_flag_needs_cran_checks_and_excludes_a_cran_request(self):
+        for argv in (["--maintainer-early-update", "Layout correction"],
+                     ["--as-cran", "--maintainer-early-update", " "],
+                     ["--as-cran", "--maintainer-early-update", "Layout correction",
+                      "--cran-requested-maintenance", "CRAN correction request"]):
+            with self.subTest(argv=argv), patch.object(CHECK.subprocess, "check_output") as runtime, \
+                    patch.object(CHECK.sys, "stderr"), self.assertRaises(SystemExit) as error:
+                CHECK.main(argv)
+            self.assertEqual(error.exception.code, 2)
+            runtime.assert_not_called()
+
     @staticmethod
     def development_update_log(days="0"):
         return ("* checking CRAN incoming feasibility ... [5s/20s] NOTE\n"

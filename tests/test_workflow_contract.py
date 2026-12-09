@@ -203,6 +203,24 @@ class WorkflowContractTests(unittest.TestCase):
                 with self.subTest(workflow=name), self.assertRaisesRegex(AssertionError, "full checkout history"):
                     assert_source_checkout_has_history(changed)
 
+    def test_early_update_reason_is_one_condition_at_every_cran_incoming_check(self):
+        condition = ("          if grep -qxF 'Version: 1.0.2' DESCRIPTION; then\n"
+                     '            args+=(--maintainer-early-update "Reference manual layout of the Description field, '
+                     'submitted within seven days of the 1.0.1 publication")\n'
+                     "          fi\n")
+        readiness = (WORKFLOWS / "cran-readiness.yml").read_text(encoding="utf-8")
+        validation = (WORKFLOWS / "full-validation.yml").read_text(encoding="utf-8")
+        # R-devel and the two platform checks of the exact archive, and the source validation.
+        self.assertEqual(readiness.count(condition), 2)
+        self.assertEqual(validation.count(condition), 1)
+        # The reason is passed for that version alone and nowhere without the condition.
+        for path in sorted(WORKFLOWS.glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(text.count("--maintainer-early-update"), text.count(condition), path.name)
+        platform = re.search(r"(?ms)^  check-platforms:\n(.*?)(?=^  [A-Za-z][\w-]*:\n|\Z)", readiness)[1]
+        self.assertIn(condition, platform)
+        self.assertIn('--output-dir "$RUNNER_TEMP/cran-checked" "${args[@]}"\n', platform)
+
     def test_platform_jobs_check_the_same_archive_with_required_manual(self):
         original = (WORKFLOWS / "cran-readiness.yml").read_text(encoding="utf-8")
         assert_exact_platform_candidates(original)

@@ -123,6 +123,9 @@ jobs:
           if grep -qxE 'Version: 0\.4\.[01]' DESCRIPTION; then
             args+=(--cran-requested-maintenance "CRAN requested correction of the 0.2.0 noLD ERROR before 2026-10-26")
           fi
+          if grep -qxF 'Version: 1.0.2' DESCRIPTION; then
+            args+=(--maintainer-early-update "Reference manual layout of the Description field, submitted within seven days of the 1.0.1 publication")
+          fi
           python scripts/cran_readiness.py "${args[@]}"
       - name: Preserve the exact successfully checked candidate
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -267,7 +270,12 @@ jobs:
           # comparisons, so its log shows the check time CRAN will see.
           NOT_CRAN: 'false'
         shell: bash
-        run: python scripts/cran_readiness.py check --expected-data-kind public_llm_annotations --candidate-dir "$RUNNER_TEMP/downloaded-cran-candidate" --output-dir "$RUNNER_TEMP/cran-checked"
+        run: |
+          args=()
+          if grep -qxF 'Version: 1.0.2' DESCRIPTION; then
+            args+=(--maintainer-early-update "Reference manual layout of the Description field, submitted within seven days of the 1.0.1 publication")
+          fi
+          python scripts/cran_readiness.py check --expected-data-kind public_llm_annotations --candidate-dir "$RUNNER_TEMP/downloaded-cran-candidate" --output-dir "$RUNNER_TEMP/cran-checked" "${args[@]}"
       - name: Preserve platform check evidence, including failures
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
