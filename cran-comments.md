@@ -60,8 +60,11 @@ and `--as-cran` check of the source with 0 errors, 0 warnings and 1 NOTE,
 
 ## Check time on Windows R-devel
 
-The archive was uploaded to win-builder's Windows R-devel queue on
-December 9, 2026 at 03:35 UTC. Its result is recorded here before submission.
+[win-builder](https://win-builder.r-project.org/fB9eL0bDZa0W/)'s Windows
+R-devel r90926 check of the selected archive on 2026-12-09 returned
+`Status: 1 NOTE`: the incoming check's `Days since last update: 1` and nothing
+else. The check took 377 seconds, with 17 seconds reported separately for
+installation, and the 54 test files ran in 180 seconds.
 
 ## CRAN state and reverse dependencies
 
