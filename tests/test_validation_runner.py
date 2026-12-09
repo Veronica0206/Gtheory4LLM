@@ -253,6 +253,25 @@ class ValidationRunnerTests(unittest.TestCase):
                 RUNNER.commands(ROOT, "Rscript", lock, False,
                                 **{"cran_requested_maintenance": reason, **kwargs})
 
+    def test_early_maintainer_update_is_propagated_only_to_source_package_check(self):
+        reason = "Reference manual layout, submitted within seven days of the last publication"
+        lock = {"R": {"Version": "4.5.3"}, "Packages": {}}
+        plan = RUNNER.commands(ROOT, "Rscript", lock, False, as_cran=True,
+                               maintainer_early_update=reason)
+        matching = [(name, command) for name, command in plan if "--maintainer-early-update" in command]
+        self.assertEqual(len(matching), 1)
+        name, command = matching[0]
+        self.assertEqual(name, "package_build_install_check")
+        self.assertIn("--as-cran", command)
+        self.assertNotIn("--cran-requested-maintenance", command)
+        self.assertEqual(command[command.index("--maintainer-early-update") + 1], reason)
+        for kwargs in ({"as_cran": False}, {"as_cran": True, "scope": "artifact"},
+                       {"as_cran": True, "maintainer_early_update": " "},
+                       {"as_cran": True, "cran_requested_maintenance": "CRAN correction request"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                RUNNER.commands(ROOT, "Rscript", lock, False,
+                                **{"maintainer_early_update": reason, **kwargs})
+
     def test_an_explicit_manifest_reaches_both_checks_and_a_staged_one_only_the_identity_check(self):
         lock = json.loads((ROOT / "renv.lock").read_text())
         manifest = ROOT / "scratch-manifest.json"

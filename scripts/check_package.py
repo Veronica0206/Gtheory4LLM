@@ -130,13 +130,38 @@ def maintenance_reason(value):
     return value.strip()
 
 
+def early_update_reason(value):
+    """The maintainer's own reason is recorded as given; an empty flag is not a reason."""
+    if not isinstance(value, str) or not value.strip() or any(c in value for c in "\r\n\x00"):
+        raise argparse.ArgumentTypeError("Provide a nonempty, single-line reason for the early maintainer update.")
+    return value.strip()
+
+
+# A release inside CRAN's seven-day window carries one timing NOTE. It passes
+# only under a recorded reason, and the record says whose decision it was: a
+# maintainer's early update is never written down as a CRAN request.
+TIMING_POLICIES = {
+    "cran_requested_maintenance": (maintenance_reason, "CRAN-requested maintenance",
+                                   "explicitly requested CRAN maintenance"),
+    "maintainer_early_update": (early_update_reason, "An early maintainer update",
+                                "early maintainer update with a recorded reason"),
+}
+
+
 def check_status(log, as_cran=False, vignettes_built=True, version=None,
-                 cran_requested_maintenance=None):
-    reason = None
-    if cran_requested_maintenance is not None:
-        reason = maintenance_reason(cran_requested_maintenance)
+                 cran_requested_maintenance=None, maintainer_early_update=None):
+    reason = policy = None
+    requested = [(name, value) for name, value in (("cran_requested_maintenance", cran_requested_maintenance),
+                                                   ("maintainer_early_update", maintainer_early_update))
+                 if value is not None]
+    if len(requested) > 1:
+        raise RuntimeError("A release timing NOTE takes one recorded reason: CRAN's request or the maintainer's, not both.")
+    if requested:
+        policy, value = requested[0]
+        parse, subject, _ = TIMING_POLICIES[policy]
+        reason = parse(value)
         if not as_cran or not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:[.-][0-9]+)+", version) or DEVELOPMENT_VERSION.fullmatch(version):
-            raise RuntimeError("CRAN-requested maintenance requires --as-cran and a non-development release version.")
+            raise RuntimeError(subject + " requires --as-cran and a non-development release version.")
     errors = len(re.findall(r"^\* checking .*\.\.\. (?:\[[^]]+\] )?ERROR\s*$", log, re.M))
     warnings = len(re.findall(r"^\* checking .*\.\.\. (?:\[[^]]+\] )?WARNING\s*$", log, re.M))
     note_blocks = re.findall(r"^\* checking ([^\n]+)\.\.\. (?:\[[^]]+\] )?NOTE\s*\n(.*?)(?=^\* checking |^\* DONE|\Z)", log, re.M | re.S)
@@ -158,7 +183,7 @@ def check_status(log, as_cran=False, vignettes_built=True, version=None,
                    if re.fullmatch(r"Days since last update: [0-9]+", line)]
         # A development checkout may already be known to CRAN. Its timing
         # metadata is expected only alongside this exact development-version
-        # warning. A release needs the separate explicit maintenance policy.
+        # warning. A release needs one of the separate explicit timing policies.
         development_metadata = (development and version_message in messages and
                                 len(messages) == len(set(messages)) and len(cadence) <= 1 and
                                 all(line in ("New submission", version_message) or line in cadence
@@ -168,8 +193,8 @@ def check_status(log, as_cran=False, vignettes_built=True, version=None,
                               and len(messages) == 1 and len(cadence) == 1)
         if maintenance_timing:
             allowed.append("CRAN incoming feasibility: " + cadence[0] +
-                           "; explicitly requested CRAN maintenance")
-            exceptions.append({"policy": "cran_requested_maintenance", "reason": reason,
+                           "; " + TIMING_POLICIES[policy][2])
+            exceptions.append({"policy": policy, "reason": reason,
                                "check": title.strip(), "message": cadence[0],
                                "days_since_last_update": int(cadence[0].rsplit(" ", 1)[1])})
         elif (reason is None and as_cran and title.strip() == "CRAN incoming feasibility" and maintainer and
@@ -199,12 +224,19 @@ def main(argv=None):
                         help='Run CRAN incoming checks; accept only explicit submission/development metadata.')
     parser.add_argument('--cran-requested-maintenance', metavar='REASON', type=maintenance_reason,
                         help='Record a CRAN maintenance request and allow only its release timing NOTE; requires --as-cran.')
+    parser.add_argument('--maintainer-early-update', metavar='REASON', type=early_update_reason,
+                        help="Record the maintainer's reason for a release within seven days of the last CRAN publication "
+                             "and allow only its timing NOTE; requires --as-cran.")
     parser.add_argument('--output-dir', type=Path,
                         default=os.environ.get('GTHEORY_PACKAGE_CHECK_DIR'),
                         help='New or empty build/check directory (also settable with GTHEORY_PACKAGE_CHECK_DIR).')
     args = parser.parse_args(argv)
     if args.cran_requested_maintenance is not None and not args.as_cran:
         parser.error('--cran-requested-maintenance requires --as-cran.')
+    if args.maintainer_early_update is not None and not args.as_cran:
+        parser.error('--maintainer-early-update requires --as-cran.')
+    if args.cran_requested_maintenance is not None and args.maintainer_early_update is not None:
+        parser.error('Give one timing reason: --cran-requested-maintenance or --maintainer-early-update.')
     if args.output_dir and (args.output_dir.is_symlink() or
             (args.output_dir.exists() and (not args.output_dir.is_dir() or any(args.output_dir.iterdir())))):
         parser.error('--output-dir must be a new or empty directory; existing validation evidence is never replaced.')
@@ -223,6 +255,8 @@ def main(argv=None):
     report = {'package': package, 'version': version, 'workspace': str(work), 'steps': [], 'success': False}
     if args.cran_requested_maintenance is not None:
         report['cran_requested_maintenance'] = args.cran_requested_maintenance
+    if args.maintainer_early_update is not None:
+        report['maintainer_early_update'] = args.maintainer_early_update
     def run(name, command, directory=work, extra_env=None):
         step_environment = {**environment, **(extra_env or {})}
         result = subprocess.run(command, cwd=directory, env=step_environment, capture_output=True, text=True)
@@ -281,7 +315,7 @@ def main(argv=None):
         run('check', check_command + [str(archive)], extra_env=check_environment)
         log = (work/(package+'.Rcheck')/'00check.log').read_text()
         report['r_cmd_check'] = check_status(log, args.as_cran, toolchain['available'], version,
-                                             args.cran_requested_maintenance)
+                                             args.cran_requested_maintenance, args.maintainer_early_update)
         report['r_cmd_check'].update({'as_cran':args.as_cran,'manual_built':False,'installed_tests_run':True,'vignettes_built':toolchain['available'],
                                      'suggests_forced':toolchain['available']})
         report['archive'] = str(archive)

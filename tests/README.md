@@ -209,7 +209,7 @@ Installed-package tests need the package installed; do not mistake a globally
 installed older version for the source under review. The full source gate is
 `python3 scripts/run_validation.py --scope source`.
 
-The current planning suites describe computation under version 1.0.1.
+The current planning suites describe computation under version 1.0.2.
 Their small simulation runs exercise software contracts; they do not recommend
 a pilot size or establish confidence-interval coverage. Run the full source gate
 against the current source archive separately from the unchanged retained

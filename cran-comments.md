@@ -1,3 +1,34 @@
+# Gtheory4LLM 1.0.2 — submission draft, not submitted
+
+This version changes the layout of the `Description` field in `DESCRIPTION`
+and nothing else. R's reference manual prints that field line by line, with
+every space kept and the right side ragged. The field is now broken by printed
+width and padded with spaces between words, so that the first page of the
+manual prints the paragraph flush on both sides. The field reads the same as
+in 1.0.1 once white space is collapsed. The package code, the tests and the
+data are those of 1.0.1.
+
+CRAN published 1.0.1 on December 8, 2026, and this version follows it within
+seven days, so R's incoming check reports `Days since last update`. The
+package checks record that one NOTE under the maintainer's early-update reason
+and fail on any other finding. The candidate workflow's checks of the
+submission archive are to be recorded here before submission.
+
+## Local checks of the 1.0.2 source, macOS arm64, R 4.5.3
+
+- `scripts/check_package.py --as-cran --maintainer-early-update REASON`, which
+  runs `R CMD build` and `R CMD check --as-cran --no-manual`: **0 errors,
+  0 warnings and 1 NOTE**, "Days since last update: 0", recorded under the
+  early-update reason. Examples, the 54 installed test files at CRAN size and
+  the vignette passed.
+- The reference manual built from that archive prints the `Description`
+  paragraph in 24 lines; the 23 full lines end within 2.5 pt of one another.
+- Tooling tests: 257 run, 1 skipped, no failures. The source style check, the
+  documentation lock and the public-content audit passed.
+
+Not run locally: R-devel, Windows, Linux arm64, valgrind and the check without
+long double. The candidate workflow runs them on the submission archive.
+
 # Gtheory4LLM 1.0.1 CRAN submission record
 
 CRAN published 1.0.1 on December 8, 2026 at 17:30:09 UTC. The selected

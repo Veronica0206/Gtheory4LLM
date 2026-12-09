@@ -4,6 +4,18 @@ See [NEWS](../NEWS.md) for version history and [limitations](LIMITATIONS.md)
 for implementation boundaries. The historical checkpoints below retain their
 dated evidence.
 
+## 1.0.2 source, December 2026
+
+CRAN carries 1.0.1. The 1.0.2 source changes the layout of the `Description`
+field in `DESCRIPTION`, so that the first page of the reference manual prints
+the paragraph flush on both sides, as described in [NEWS](../NEWS.md) and in
+the [submission draft](../cran-comments.md). The field's wording, the package
+code and the tests are those of 1.0.1. The version follows 1.0.1 within seven
+days; the checks record R's `Days since last update` NOTE under the
+maintainer's early-update reason described in the
+[release checklist](RELEASE_CHECKLIST.md). No 1.0.2 archive has been prepared,
+tagged or submitted.
+
 ## 1.0.1 maintenance source, December 2026
 
 CRAN's check page for 1.0.0 listed two additional issues, on Linux arm64

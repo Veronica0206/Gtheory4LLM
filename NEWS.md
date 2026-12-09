@@ -1,7 +1,7 @@
-# Gtheory4LLM 1.0.1.9000 (development)
+# Gtheory4LLM 1.0.2
 
 <!-- release-identity:start -->
-Source version: **1.0.1.9000**.
+Source version: **1.0.2**.
 For versioned archives, manuals and publication status, see the
 [repository manifest](https://github.com/Veronica0206/Gtheory4LLM/blob/main/artifacts/manifest.json)
 and [GitHub releases](https://github.com/Veronica0206/Gtheory4LLM/releases).
@@ -9,9 +9,10 @@ These repository records are excluded from the package archive; this source
 version does not assert that a corresponding release has been published.
 <!-- release-identity:end -->
 
-This development line follows the 1.0.1 release, which CRAN published on
-2026-12-08. The published 1.0.1 archive, its numerical engines, acceptance
-rules and every estimate are unchanged.
+This version changes the layout of the `Description` field in `DESCRIPTION`,
+so that the first page of the reference manual prints the paragraph flush on
+both sides. The field's wording, the package code, the tests and every
+estimate are those of 1.0.1.
 
 # Gtheory4LLM 1.0.1
 
