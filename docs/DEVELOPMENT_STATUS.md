@@ -6,7 +6,7 @@ dated evidence.
 
 ## 1.0.1 maintenance source, December 2026
 
-CRAN carries 1.0.0. Its check page lists two additional issues, on Linux arm64
+CRAN's check page for 1.0.0 listed two additional issues, on Linux arm64
 and under valgrind, and CRAN asked for a correction before 2027-01-11. The
 1.0.1 source contains that correction: the discrete engine's line-search stall
 rule and one test comparison, described in [NEWS](../NEWS.md) and in the
@@ -15,7 +15,9 @@ is 812,078 bytes with SHA-256 prefix `ca8363b61bcd`. It was built from
 `0fbeb4b` and adopted unchanged from the
 [candidate run](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/47953175372)
 that checked it, and [its manifest](../artifacts/manifest.json) identifies the
-bundle. No CRAN submission of 1.0.1 is recorded here.
+bundle. CRAN published the selected archive on December 8 at 17:30:09 UTC.
+CRAN's distributed copy, `4972b4ab63ce`, 824,019 bytes, adds `Repository`,
+`Date/Publication` and an `MD5` file to the same contents.
 
 ## 1.0.0 CRAN resubmission record, November 1, 2026
 
