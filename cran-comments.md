@@ -1,8 +1,13 @@
-# Gtheory4LLM 1.0.1 submission preparation
+# Gtheory4LLM 1.0.1 CRAN submission record
 
-The source archive is prepared for maintainer upload. GitHub publication,
-CRAN upload, maintainer confirmation and acceptance are separate statuses.
-This record does not assert that a CRAN submission has occurred.
+CRAN published 1.0.1 on December 8, 2026 at 17:30:09 UTC. The selected
+archive was uploaded through CRAN's submission form at 13:46 UTC that day
+and confirmed by the maintainer. CRAN's distributed
+`Gtheory4LLM_1.0.1.tar.gz` is 824,019 bytes with SHA-256
+`4972b4ab63ce5821bc3660a4d7f5f3e93e453e7786a76a729a94aad1ca209adb`: the
+selected archive with `Repository: CRAN` and
+`Date/Publication: 2026-12-08 17:30:09 UTC` added to DESCRIPTION and an `MD5`
+file added. Every other file is byte-identical, and all 156 MD5 entries verify.
 
 CRAN asked for the "Additional issues" shown on the 1.0.0 check page to be
 corrected before 2027-01-11. All thirteen regular check flavors of 1.0.0 are

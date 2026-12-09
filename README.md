@@ -25,7 +25,7 @@ changes add to them. A change that alters a reported value is announced in
 NEWS.md.
 
 <!-- release-identity:start -->
-Source version: **1.0.1**.
+Source version: **1.0.1.9000**.
 For versioned archives, manuals and publication status, see the
 [repository manifest](https://github.com/Veronica0206/Gtheory4LLM/blob/main/artifacts/manifest.json)
 and [GitHub releases](https://github.com/Veronica0206/Gtheory4LLM/releases).
@@ -86,10 +86,10 @@ library(Gtheory4LLM)
 The repository keeps checksummed release files in [`artifacts/`](https://github.com/Veronica0206/Gtheory4LLM/tree/main/artifacts).
 A 0.4.0 bundle, `Gtheory4LLM_0.4.0.tar.gz`, was prepared and tagged but never published; 0.4.1 supersedes it.
 To install this source version, run `R CMD build .`, then
-`R CMD INSTALL Gtheory4LLM_1.0.1.tar.gz`, the archive it creates.
-For the exact checked release archive, use the versioned GitHub release and
-verify its accompanying manifest. Building the vignette
-needs knitr, rmarkdown, and pandoc; using the installed package does not.
+`R CMD INSTALL Gtheory4LLM_1.0.1.9000.tar.gz`, the archive it creates.
+For the exact checked release archive, `Gtheory4LLM_1.0.1.tar.gz`, use the
+versioned GitHub release and verify its accompanying manifest. Building the
+vignette needs knitr, rmarkdown, and pandoc; using the installed package does not.
 CRAN availability is separate from GitHub availability. The version CRAN
 carries is recorded in the repository [development status](https://github.com/Veronica0206/Gtheory4LLM/blob/main/docs/DEVELOPMENT_STATUS.md).
 
