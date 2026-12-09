@@ -9,12 +9,16 @@ dated evidence.
 CRAN carries 1.0.1. The 1.0.2 source changes the layout of the `Description`
 field in `DESCRIPTION`, so that the first page of the reference manual prints
 the paragraph flush on both sides, as described in [NEWS](../NEWS.md) and in
-the [submission draft](../cran-comments.md). The field's wording, the package
+the [submission record](../cran-comments.md). The field's wording, the package
 code and the tests are those of 1.0.1. The version follows 1.0.1 within seven
 days; the checks record R's `Days since last update` NOTE under the
 maintainer's early-update reason described in the
-[release checklist](RELEASE_CHECKLIST.md). No 1.0.2 archive has been prepared,
-tagged or submitted.
+[release checklist](RELEASE_CHECKLIST.md). The archive selected for submission
+is 812,221 bytes with SHA-256 prefix `b5fd159cfb57`. It was built from
+`f63e161` and adopted unchanged from the
+[candidate run](https://github.com/Veronica0206/Gtheory4LLM/actions/runs/48216247018)
+that checked it, and [its manifest](../artifacts/manifest.json) identifies the
+bundle. No CRAN submission of 1.0.2 is recorded here.
 
 ## 1.0.1 maintenance source, December 2026
 

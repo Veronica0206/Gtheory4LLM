@@ -1,4 +1,4 @@
-# Gtheory4LLM 1.0.2 — submission draft, not submitted
+# Gtheory4LLM 1.0.2 CRAN submission record
 
 This version changes the layout of the `Description` field in `DESCRIPTION`
 and nothing else. R's reference manual prints that field line by line, with
@@ -11,23 +11,64 @@ data are those of 1.0.1.
 CRAN published 1.0.1 on December 8, 2026, and this version follows it within
 seven days, so R's incoming check reports `Days since last update`. The
 package checks record that one NOTE under the maintainer's early-update reason
-and fail on any other finding. The candidate workflow's checks of the
-submission archive are to be recorded here before submission.
+and fail on any other finding.
 
-## Local checks of the 1.0.2 source, macOS arm64, R 4.5.3
+## Exact archive
 
-- `scripts/check_package.py --as-cran --maintainer-early-update REASON`, which
-  runs `R CMD build` and `R CMD check --as-cran --no-manual`: **0 errors,
-  0 warnings and 1 NOTE**, "Days since last update: 0", recorded under the
-  early-update reason. Examples, the 54 installed test files at CRAN size and
-  the vignette passed.
-- The reference manual built from that archive prints the `Description`
-  paragraph in 24 lines; the 23 full lines end within 2.5 pt of one another.
-- Tooling tests: 257 run, 1 skipped, no failures. The source style check, the
-  documentation lock and the public-content audit passed.
+- File: `Gtheory4LLM_1.0.2.tar.gz`
+- Size: 812,221 bytes
+- SHA-256: `b5fd159cfb57f50e26074261bd5917abad7f2dcd36bd483b66235e68d5395c45`
+- Source: `f63e1617a260658ceac36e3c24d3c662e0ae9b20`
+- Built with R 4.6.2 and adopted unchanged from the checked candidate in
+  <https://github.com/Veronica0206/Gtheory4LLM/actions/runs/48216247018>.
 
-Not run locally: R-devel, Windows, Linux arm64, valgrind and the check without
-long double. The candidate workflow runs them on the submission archive.
+Three of the archive's 156 files differ from the 1.0.1 archive: `DESCRIPTION`,
+`NEWS.md` and `README.md`. The other 153, the built vignettes among them, are
+byte-identical. The `Description` field in the archive is byte-identical to
+the source.
+
+## Checks of those exact bytes
+
+Every job of that run recorded the size, SHA-256 and source commit above.
+
+- Linux x86-64, R-devel 4.7.0 (2026-12-07 r91041), and macOS arm64 and
+  Windows with R 4.6.2: `R CMD check --as-cran` reported **0 errors,
+  0 warnings and 1 NOTE**, "Days since last update: 1", recorded under the
+  early-update reason. The CRAN incoming feasibility check reported nothing
+  else. Examples, the 54 installed test files at CRAN size, vignettes, and the
+  PDF and HTML manuals passed. The Windows check step took 365 seconds.
+- The reference manual built by the R-devel check prints the `Description`
+  paragraph in 24 lines on letter paper; the 23 full lines end within 2.5 pt
+  of one another.
+- Linux R-devel without long double (2026-10-03 r90638): full
+  `R CMD check --no-stop-on-test-error` returned `Status: OK`, and all 54
+  files passed in the separate installed-test sweep. Reference BLAS probes
+  passed before and after testing. This check did not use `--as-cran`.
+- Linux arm64 (Ubuntu 26.04, R 4.6.2), in the container of CRAN's arm64
+  checks: the 54 installed test files ran at CRAN size and the check returned
+  `Status: OK`.
+- Valgrind on x86-64, R-devel (2026-12-07 r91041): the two targeted test files
+  passed, each with zero Memcheck errors.
+- Source runs on the same commit: 79 of 79 full numerical stages, and 47 of 47
+  compatibility stages on each of macOS, Windows and minimum-supported R 4.5.0.
+
+Local preparation on macOS arm64 with R 4.5.3 adopted the archive unchanged
+and built the reference manual with its overfull-box gate. The source
+validation scope passed all 78 stages, including 71 R source tests and a build
+and `--as-cran` check of the source with 0 errors, 0 warnings and 1 NOTE,
+"Days since last update: 0", recorded under the early-update reason.
+
+## Check time on Windows R-devel
+
+The archive was uploaded to win-builder's Windows R-devel queue on
+December 9, 2026 at 03:35 UTC. Its result is recorded here before submission.
+
+## CRAN state and reverse dependencies
+
+Read on December 9, 2026 at 03:37 UTC: CRAN carries 1.0.1. All thirteen
+regular check flavors are OK, four of them on 1.0.1 and nine still on 1.0.0,
+and the check page lists no additional issues. No CRAN package names
+Gtheory4LLM in a dependency field.
 
 # Gtheory4LLM 1.0.1 CRAN submission record
 
